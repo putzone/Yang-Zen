@@ -212,25 +212,36 @@ public class PlayGamesBridge {
         }
     }
 
-    /** Abre o ecrã de conquistas do Play Games (se houver login). */
-    public void showAchievements() {
-        if (!isAppIdConfigured() || !authenticated) return;
+    /**
+     * Abre o ecrã de conquistas do Play Games.
+     * Devolve false se o Play Games ainda não estiver configurado, para o
+     * menu mostrar a mensagem simpática. Com projeto configurado mas sem
+     * login, arranca o login explícito e devolve true.
+     */
+    public boolean showAchievements() {
+        if (!isAppIdConfigured()) return false;
+        if (!authenticated) { signInExplicit(); return true; }
         try {
             PlayGames.getAchievementsClient(activity).getAchievementsIntent()
                     .addOnSuccessListener(activity::startActivity);
+            return true;
         } catch (Exception e) {
             Log.w(TAG, "showAchievements falhou: " + e.getMessage());
+            return false;
         }
     }
 
-    /** Abre o ecrã de tabelas do Play Games (se houver login). */
-    public void showLeaderboards() {
-        if (!isAppIdConfigured() || !authenticated) return;
+    /** Abre o ecrã de tabelas do Play Games. Mesmo contrato de showAchievements. */
+    public boolean showLeaderboards() {
+        if (!isAppIdConfigured()) return false;
+        if (!authenticated) { signInExplicit(); return true; }
         try {
             PlayGames.getLeaderboardsClient(activity).getAllLeaderboardsIntent()
                     .addOnSuccessListener(activity::startActivity);
+            return true;
         } catch (Exception e) {
             Log.w(TAG, "showLeaderboards falhou: " + e.getMessage());
+            return false;
         }
     }
 

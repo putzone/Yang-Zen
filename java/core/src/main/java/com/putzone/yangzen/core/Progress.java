@@ -78,6 +78,20 @@ public class Progress {
         return n;
     }
 
+    /** Apaga níveis, estrelas, pontos e contadores; mantém os volumes. */
+    public void resetProgress() {
+        java.util.Arrays.fill(completed, false);
+        java.util.Arrays.fill(bestFish, 0);
+        java.util.Arrays.fill(stars, 0);
+        java.util.Arrays.fill(bestScore, 0);
+        fishLifetime = 0;
+        dogsStomped = 0;
+        cushionsUsed = 0;
+        yarnsCollected = 0;
+        firstPlayedDay = 0;
+        lastPlayedDay = 0;
+    }
+
     /** Regista o resultado de um nível terminado. Devolve true se desbloqueou algo novo. */
     public boolean recordLevelResult(int levelIndex, int fish, int levelStars, int score) {
         boolean wasCompleted = completed[levelIndex];

@@ -37,6 +37,12 @@ public class MainActivity extends Activity {
                 saveProgress(prefs, progress);
                 playGames.syncProgress(game);
             }
+            @Override public boolean onShowAchievements() {
+                return playGames.showAchievements();
+            }
+            @Override public boolean onShowLeaderboards() {
+                return playGames.showLeaderboards();
+            }
         };
 
         setContentView(new GameView(this, game));
@@ -67,7 +73,12 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         // No menu, o botão voltar sai; durante o jogo, volta ao menu/pausa.
-        if (game != null && game.state != Game.State.MENU) {
+        if (game != null && game.settingsOpen) {
+            synchronized (game) {
+                game.settingsOpen = false;
+                game.confirmResetProgress = false;
+            }
+        } else if (game != null && game.state != Game.State.MENU) {
             synchronized (game) {
                 game.state = (game.state == Game.State.PLAYING)
                         ? Game.State.PAUSED : Game.State.MENU;

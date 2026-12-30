@@ -32,6 +32,19 @@ public class Renderer {
     public static final float[] SOUND_SLIDER_RECT = {330, 302, 300, 34};
     public static final float[] MUTE_RECT = {330, 348, 150, 38};
     public static final float[] SETTINGS_CLOSE_RECT = {496, 348, 134, 38};
+    // Botões do menu: conquistas/tabelas Play Games e definições.
+    public static final float[] ACHIEVEMENTS_RECT = {138, 428, 222, 52};
+    public static final float[] LEADERBOARDS_RECT = {600, 428, 222, 52};
+    public static final float[] SETTINGS_BTN_RECT = {832, 66, 52, 52};
+    // Ecrã de definições completo (só no menu).
+    public static final float[] FULL_SETTINGS_PANEL_RECT = {250, 52, 460, 448};
+    public static final float[] FULL_MUSIC_SLIDER_RECT = {330, 150, 300, 34};
+    public static final float[] FULL_SOUND_SLIDER_RECT = {330, 218, 300, 34};
+    public static final float[] FULL_MUTE_RECT = {330, 272, 300, 42};
+    public static final float[] RESET_PROGRESS_RECT = {330, 326, 300, 42};
+    public static final float[] CONFIRM_RESET_RECT = {330, 326, 145, 42};
+    public static final float[] CANCEL_RESET_RECT = {485, 326, 145, 42};
+    public static final float[] FULL_SETTINGS_CLOSE_RECT = {405, 430, 150, 42};
 
     /** Retângulo do tile i (0..9) no menu. */
     public static float[] tileRect(int i, boolean selected) {
@@ -57,6 +70,7 @@ public class Renderer {
             }
         }
         drawSoundButton(g, d);
+        if (g.state == Game.State.MENU) drawSettingsButton(g, d);
         if (g.settingsOpen) drawSettings(g, d);
         if (g.toastTimer > 0 && !g.toast.isEmpty()) {
             float w = 420f;
@@ -192,6 +206,7 @@ public class Renderer {
         d.roundRect(Draw.WIDTH / 2f - 230f, 358f, 460f, 34f, 17f, theme.night ? 0x661A1A2E : 0x66FFFFFF);
         d.text(chips, Draw.WIDTH / 2f, 380f, 18f, ink, false, 1);
 
+        drawForeground(d, theme, themeIndex, 0f, g.time);
         // Botão Jogar em pílula branca, a pulsar de leve.
         float pulse = 1f + (float) Math.sin(g.time * 3f) * 0.015f;
         float bw = PLAY_RECT[2] * pulse, bh = PLAY_RECT[3] * pulse;
@@ -200,8 +215,10 @@ public class Renderer {
         d.roundRect(bx, by, bw, bh, bh / 2f, 0xFFFFFFFF);
         d.roundRect(bx + 8f, by + 5f, bw - 16f, bh * 0.38f, bh * 0.19f, 0xFFF2F2F7);
         d.text("▶  Jogar", Draw.WIDTH / 2f, PLAY_RECT[1] + 35f, 24f, 0xFF1A1A2E, true, 1);
-        d.text("Setas escolhem · Enter joga · ♪ volume", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
-        drawForeground(d, theme, themeIndex, 0f, g.time);
+        // Botões Play Games, um de cada lado do Jogar.
+        drawMenuButton(d, ACHIEVEMENTS_RECT, "★  Conquistas");
+        drawMenuButton(d, LEADERBOARDS_RECT, "♛  Tabelas");
+        d.text("Setas escolhem · Enter joga · ⚙ definições · ♪ volume", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
     }
 
     private static void drawLock(Draw d, float cx, float cy, float s) {
@@ -1099,7 +1116,21 @@ public class Renderer {
                 g.progress.muted ? 0xFFFF6B9D : 0xFFFFFFFF, true, 1);
     }
 
+    private static void drawMenuButton(Draw d, float[] r, String label) {
+        d.roundRect(r[0] + 3f, r[1] + 6f, r[2], r[3], r[3] / 2f, 0x44000000);
+        d.roundRect(r[0], r[1], r[2], r[3], r[3] / 2f, 0xFF1A1A2E);
+        d.roundRect(r[0] + 8f, r[1] + 5f, r[2] - 16f, r[3] * 0.38f, r[3] * 0.19f, 0x33FFFFFF);
+        d.text(label, r[0] + r[2] / 2f, r[1] + 35f, 21f, 0xFFFFC93C, true, 1);
+    }
+
+    private static void drawSettingsButton(Game g, Draw d) {
+        float[] r = SETTINGS_BTN_RECT;
+        d.circle(r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] / 2f, 0xB31A1A2E);
+        d.text("⚙", r[0] + r[2] / 2f, r[1] + 37f, 27f, 0xFFFFFFFF, true, 1);
+    }
+
     private static void drawSettings(Game g, Draw d) {
+        if (g.state == Game.State.MENU) { drawFullSettings(g, d); return; }
         d.rect(0, 0, Draw.WIDTH, Draw.HEIGHT, 0x88000000);
         float[] p = SETTINGS_PANEL_RECT;
         d.verticalGradient(p[0], p[1], p[2], p[3], 0xFF262645, 0xFF17172B);
@@ -1114,6 +1145,47 @@ public class Renderer {
                 17f, 0xFFFFFFFF, true, 1);
         d.roundRect(c[0], c[1], c[2], c[3], c[3] / 2f, 0xFFFFFFFF);
         d.text("Fechar", c[0] + c[2] / 2f, c[1] + 26f, 17f, 0xFF1A1A2E, true, 1);
+    }
+
+    /** Ecrã de definições do menu: volumes, silenciar, apagar progresso e créditos. */
+    private static void drawFullSettings(Game g, Draw d) {
+        d.rect(0, 0, Draw.WIDTH, Draw.HEIGHT, 0x99000000);
+        float[] p = FULL_SETTINGS_PANEL_RECT;
+        d.roundRect(p[0] + 4f, p[1] + 8f, p[2], p[3], 26f, 0x55000000);
+        d.verticalGradient(p[0], p[1], p[2], p[3], 0xFF262645, 0xFF17172B);
+        d.roundRect(p[0], p[1], p[2], p[3], 26f, 0x00000000);
+        d.line(p[0] + 20, p[1] + 3, p[0] + p[2] - 20, p[1] + 3, 3f, 0x44FFFFFF);
+        d.text("⚙  Definições", Draw.WIDTH / 2f, p[1] + 48f, 30f, 0xFFFFFFFF, true, 1);
+        drawSlider(d, "Música", FULL_MUSIC_SLIDER_RECT, g.progress.musicVolume, g.progress.muted);
+        drawSlider(d, "Sons", FULL_SOUND_SLIDER_RECT, g.progress.soundVolume, g.progress.muted);
+
+        float[] m = FULL_MUTE_RECT;
+        if (g.confirmResetProgress) {
+            d.text("Apagar níveis, estrelas e pontos?", Draw.WIDTH / 2f,
+                    m[1] + 28f, 19f, 0xFFFF6B9D, true, 1);
+        } else {
+            d.roundRect(m[0], m[1], m[2], m[3], m[3] / 2f, g.progress.muted ? 0xFFFF6B9D : 0x33FFFFFF);
+            d.text(g.progress.muted ? "Silenciado — tocar para ouvir" : "Silenciar tudo",
+                    m[0] + m[2] / 2f, m[1] + 28f, 18f, 0xFFFFFFFF, true, 1);
+        }
+
+        if (g.confirmResetProgress) {
+            float[] yes = CONFIRM_RESET_RECT, no = CANCEL_RESET_RECT;
+            d.roundRect(yes[0], yes[1], yes[2], yes[3], yes[3] / 2f, 0xFFE5484D);
+            d.text("Sim, apagar", yes[0] + yes[2] / 2f, yes[1] + 28f, 18f, 0xFFFFFFFF, true, 1);
+            d.roundRect(no[0], no[1], no[2], no[3], no[3] / 2f, 0x33FFFFFF);
+            d.text("Cancelar", no[0] + no[2] / 2f, no[1] + 28f, 18f, 0xFFFFFFFF, true, 1);
+        } else {
+            float[] r = RESET_PROGRESS_RECT;
+            d.roundRect(r[0], r[1], r[2], r[3], r[3] / 2f, 0x33E5484D);
+            d.text("Apagar progresso", r[0] + r[2] / 2f, r[1] + 28f, 18f, 0xFFFF8FA3, true, 1);
+        }
+
+        d.text("Yang Zen · um jogo PutZone", Draw.WIDTH / 2f, 398f, 18f, 0xFFFFC93C, true, 1);
+        d.text("Com a Yang, a gata branca de olhos verdes.", Draw.WIDTH / 2f, 420f, 15f, 0xFFB9BCD6, false, 1);
+        float[] c = FULL_SETTINGS_CLOSE_RECT;
+        d.roundRect(c[0], c[1], c[2], c[3], c[3] / 2f, 0xFFFFFFFF);
+        d.text("Fechar", c[0] + c[2] / 2f, c[1] + 28f, 18f, 0xFF1A1A2E, true, 1);
     }
 
     private static void drawSlider(Draw d, String label, float[] r, float value, boolean muted) {

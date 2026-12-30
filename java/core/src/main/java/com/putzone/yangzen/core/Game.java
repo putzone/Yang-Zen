@@ -37,8 +37,10 @@ public class Game {
     private float fishComboTimer = 0f;
     private float stepTimer = 0f;
     private float prevVelX = 0f;
-    /** Painel de volume aberto (sliders música/sons, como no Space). */
+    /** Painel de volume/definições aberto (sliders música/sons, como no Space). */
     public boolean settingsOpen = false;
+    /** À espera de confirmação para apagar o progresso (definições do menu). */
+    public boolean confirmResetProgress = false;
     private int draggingSlider = -1; // 0 música, 1 sons
 
     // Menu
@@ -89,6 +91,52 @@ public class Game {
     public interface Listener {
         void onProgressChanged();
         void onLevelCompleted(int levelIndex);
+        /** Abre as conquistas Play Games. False = ainda não ligado nesta plataforma. */
+        default boolean onShowAchievements() { return false; }
+        /** Abre as tabelas Play Games. False = ainda não ligado nesta plataforma. */
+        default boolean onShowLeaderboards() { return false; }
+    }
+
+    /** Botões Play Games do menu, com mensagem simpática se ainda não houver ligação. */
+    public void showAchievements() {
+        boolean opened = listener != null && listener.onShowAchievements();
+        playGamesFeedback(opened, "conquistas");
+    }
+
+    public void showLeaderboards() {
+        boolean opened = listener != null && listener.onShowLeaderboards();
+        playGamesFeedback(opened, "tabelas");
+    }
+
+    private void playGamesFeedback(boolean opened, String what) {
+        if (opened) {
+            soundEvents.add(SoundEvent.SELECT);
+        } else {
+            toast = "As " + what + " do Play Games chegam em breve!";
+            toastTimer = 2.6f;
+            soundEvents.add(SoundEvent.DENIED);
+        }
+    }
+
+    /** Apaga o progresso (confirmado nas definições) e volta ao nível 1. */
+    public void resetProgress() {
+        progress.resetProgress();
+        long today = System.currentTimeMillis() / 86400000L;
+        progress.firstPlayedDay = today;
+        progress.lastPlayedDay = today;
+        totals.threeStarLevels = 0;
+        totals.anyLevelClean = false;
+        totals.anyBlockClean = false;
+        totals.anyBlockPerfect = false;
+        totals.anyLevelNoPuddle = false;
+        totals.anyLevelNoDamage = false;
+        menuSelected = 0;
+        menuBlock = 0;
+        confirmResetProgress = false;
+        toast = "Progresso apagado. Bom recomeço, Yang!";
+        toastTimer = 2.6f;
+        soundEvents.add(SoundEvent.UNLOCK);
+        if (listener != null) listener.onProgressChanged();
     }
 
     public Game(Progress progress) {
@@ -247,21 +295,41 @@ public class Game {
 
     /** Arrastar sliders de volume (rato ou dedo), coordenadas virtuais. */
     public boolean onPointerDown(float x, float y) {
-        if (inside(x, y, Renderer.SOUND_BTN_RECT)) {
+        if (inside(x, y, Renderer.SOUND_BTN_RECT)
+                || (state == State.MENU && inside(x, y, Renderer.SETTINGS_BTN_RECT))) {
             settingsOpen = !settingsOpen;
+            confirmResetProgress = false;
             soundEvents.add(SoundEvent.SELECT);
             return true;
         }
         if (!settingsOpen) return false;
-        if (inside(x, y, Renderer.MUTE_RECT)) {
+        boolean full = state == State.MENU; // no menu: ecrã de definições completo
+        float[] mute = full ? Renderer.FULL_MUTE_RECT : Renderer.MUTE_RECT;
+        float[] musicSlider = full ? Renderer.FULL_MUSIC_SLIDER_RECT : Renderer.MUSIC_SLIDER_RECT;
+        float[] soundSlider = full ? Renderer.FULL_SOUND_SLIDER_RECT : Renderer.SOUND_SLIDER_RECT;
+        float[] close = full ? Renderer.FULL_SETTINGS_CLOSE_RECT : Renderer.SETTINGS_CLOSE_RECT;
+        float[] panel = full ? Renderer.FULL_SETTINGS_PANEL_RECT : Renderer.SETTINGS_PANEL_RECT;
+        if (full && confirmResetProgress) {
+            if (inside(x, y, Renderer.CONFIRM_RESET_RECT)) { resetProgress(); return true; }
+            if (inside(x, y, Renderer.CANCEL_RESET_RECT)) {
+                confirmResetProgress = false;
+                soundEvents.add(SoundEvent.SELECT);
+                return true;
+            }
+        } else if (full && inside(x, y, Renderer.RESET_PROGRESS_RECT)) {
+            confirmResetProgress = true;
+            soundEvents.add(SoundEvent.DENIED);
+            return true;
+        }
+        if (inside(x, y, mute)) {
             progress.muted = !progress.muted;
             if (listener != null) listener.onProgressChanged();
             return true;
         }
-        if (inside(x, y, Renderer.MUSIC_SLIDER_RECT)) { draggingSlider = 0; dragTo(x); return true; }
-        if (inside(x, y, Renderer.SOUND_SLIDER_RECT)) { draggingSlider = 1; dragTo(x); return true; }
-        if (inside(x, y, Renderer.SETTINGS_CLOSE_RECT)) { settingsOpen = false; return true; }
-        return inside(x, y, Renderer.SETTINGS_PANEL_RECT); // consome toques no painel
+        if (inside(x, y, musicSlider)) { draggingSlider = 0; dragTo(x); return true; }
+        if (inside(x, y, soundSlider)) { draggingSlider = 1; dragTo(x); return true; }
+        if (inside(x, y, close)) { settingsOpen = false; confirmResetProgress = false; return true; }
+        return inside(x, y, panel); // consome toques no painel
     }
 
     public boolean onPointerMove(float x, float y) {
@@ -273,7 +341,10 @@ public class Game {
     public void onPointerUp() { draggingSlider = -1; }
 
     private void dragTo(float x) {
-        float[] r = draggingSlider == 0 ? Renderer.MUSIC_SLIDER_RECT : Renderer.SOUND_SLIDER_RECT;
+        boolean full = state == State.MENU;
+        float[] r = draggingSlider == 0
+                ? (full ? Renderer.FULL_MUSIC_SLIDER_RECT : Renderer.MUSIC_SLIDER_RECT)
+                : (full ? Renderer.FULL_SOUND_SLIDER_RECT : Renderer.SOUND_SLIDER_RECT);
         float v = clamp01((x - r[0]) / r[2]);
         if (draggingSlider == 0) progress.musicVolume = v; else progress.soundVolume = v;
         progress.muted = false;
@@ -302,7 +373,10 @@ public class Game {
             case PLAYING -> updatePlaying(dt, input);
             case PAUSED -> {
                 if (settingsOpen) {
-                    if (input.pausePressed || input.backPressed) settingsOpen = false;
+                    if (input.pausePressed || input.backPressed) {
+                        settingsOpen = false;
+                        confirmResetProgress = false;
+                    }
                 } else {
                     if (input.pausePressed || input.confirmPressed) state = State.PLAYING;
                     if (input.backPressed) state = State.MENU;
@@ -332,7 +406,10 @@ public class Game {
 
     private void updateMenu(Input input) {
         if (settingsOpen) {
-            if (input.backPressed || input.pausePressed) settingsOpen = false;
+            if (input.backPressed || input.pausePressed) {
+                settingsOpen = false;
+                confirmResetProgress = false;
+            }
             if (input.left) adjustVolume(0, -0.05f);
             if (input.right) adjustVolume(0, 0.05f);
             if (input.down) adjustVolume(1, -0.05f);
@@ -610,6 +687,9 @@ public class Game {
         if (settingsOpen) return true;
         switch (state) {
             case MENU -> {
+                // Botões Play Games e definições.
+                if (inside(x, y, Renderer.ACHIEVEMENTS_RECT)) { showAchievements(); return true; }
+                if (inside(x, y, Renderer.LEADERBOARDS_RECT)) { showLeaderboards(); return true; }
                 // Tiles do bloco visível.
                 for (int i = 0; i < Progress.BLOCK_SIZE; i++) {
                     int index = menuBlock * Progress.BLOCK_SIZE + i;
