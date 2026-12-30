@@ -1,0 +1,15 @@
+{
+	"android": {
+		"allowMixedContent": false,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false
+	},
+	"appId": "com.putzone.yangzen",
+	"appName": "Yang Zen",
+	"backgroundColor": "#1b1035",
+	"server": {
+		"androidScheme": "https",
+		"cleartext": false
+	},
+	"webDir": "www"
+}

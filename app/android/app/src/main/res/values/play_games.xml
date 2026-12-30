@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Google Play Games: quando o projeto de jogo existir na Play Console,
+      preencher com o ID numérico do projeto e acrescentar ao
+      AndroidManifest.xml, dentro de <application>:
+        <meta-data android:name="com.google.android.gms.games.APP_ID"
+                   android:value="@string/game_services_project_id" />
+      Até lá fica vazio de propósito, para não partir o arranque.
+      Os IDs de conquistas/tabelas vivem em www/js/play-games-config.js.
+    -->
+    <string name="game_services_project_id" translatable="false"></string>
+</resources>

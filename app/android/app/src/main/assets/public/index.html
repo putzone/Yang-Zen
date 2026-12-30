@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Yang Zen</title>
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <!--
+    PÁGINA DE ARRANQUE PROVISÓRIA.
+    O jogo Yang Zen vive hoje como artefacto web com servidor (progresso
+    guardado no servidor) e não pode ser exportado diretamente para um
+    ficheiro. Este www/ é o invólucro Capacitor pronto a receber a versão
+    web autónoma do jogo (HTML/CSS/JS + assets, progresso local), que
+    substitui esta página. Ver ../PLANO.md, Fase 1, passo 5.
+  -->
+  <main class="boot">
+    <div class="paw" aria-hidden="true">🐾</div>
+    <h1>Yang Zen</h1>
+    <p class="tagline">A Yang, gata branca de olhos verdes, em 30 níveis de plataformas.</p>
+    <p class="status">Versão de arranque provisória — o jogo completo entra aqui
+      quando for exportado para versão web autónoma.</p>
+    <p class="meta">com.putzone.yangzen · gratuita · sem anúncios</p>
+  </main>
+  <script type="module">
+    import { signIn } from "./js/play-games.js";
+    // Login Play Games opcional; sem IDs reais, resolve sem fazer nada.
+    signIn();
+  </script>
+</body>
+</html>

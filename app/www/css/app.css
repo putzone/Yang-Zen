@@ -1,0 +1,24 @@
+/* Yang Zen — página de arranque provisória (horizontal). */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: radial-gradient(120% 120% at 50% 0%, #3b1d6e 0%, #1b1035 60%, #120a26 100%);
+  color: #fff7ea;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.boot { text-align: center; padding: 24px; max-width: 640px; }
+.paw { font-size: 56px; line-height: 1; }
+h1 { font-size: clamp(40px, 9vw, 72px); letter-spacing: 0.02em; margin: 8px 0 4px; }
+.tagline { font-size: clamp(15px, 2.6vw, 19px); opacity: 0.92; }
+.status {
+  margin: 20px auto 0;
+  padding: 12px 16px;
+  border: 1px dashed rgba(255, 183, 94, 0.65);
+  border-radius: 12px;
+  color: #ffd9a8;
+  font-size: 14px;
+}
+.meta { margin-top: 16px; font-size: 12px; opacity: 0.6; }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Yang Zen</string>
+    <string name="title_activity_main">Yang Zen</string>
+    <string name="package_name">com.putzone.yangzen</string>
+    <string name="custom_url_scheme">com.putzone.yangzen</string>
+</resources>
