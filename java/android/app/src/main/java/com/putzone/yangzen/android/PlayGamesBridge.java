@@ -3,6 +3,9 @@ package com.putzone.yangzen.android;
 import android.app.Activity;
 import android.util.Log;
 
+import com.google.android.gms.games.PlayGames;
+import com.putzone.yangzen.R;
+import com.google.android.gms.games.PlayGamesSdk;
 import com.putzone.yangzen.core.Achievements;
 import com.putzone.yangzen.core.Game;
 import com.putzone.yangzen.core.Progress;
@@ -13,62 +16,153 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Ponte para o Google Play Games (pontos, conquistas e tabelas).
+ * Ponte para o Google Play Games (conquistas e tabelas), SDK v2.
  *
- * ESTADO: preparada mas ainda não ligada ao SDK. Os IDs abaixo são
- * placeholders "TODO_...": quando as 23 conquistas e as 4 tabelas
- * forem criadas na Play Console, a consola gera IDs reais (CgkI...)
- * e é só substituí-los aqui, um a um, mantendo as chaves internas.
+ * O QUE FALTA NA PLAY CONSOLE (conta do Alexandre):
+ * 1. Criar o projeto Play Games Services e ligar a app Yang Zen.
+ * 2. Pôr o ID numérico do projeto em res/values/strings.xml
+ *    (play_games_app_id, hoje "TODO_PLAY_GAMES_APP_ID"). O manifesto já
+ *    tem o meta-data com.google.android.gms.games.APP_ID a apontar para lá.
+ * 3. Criar as 23 conquistas e as 4 tabelas de CONQUISTAS.md, primeiro
+ *    como rascunho, e substituir cada "TODO_<chave>" abaixo pelo ID real
+ *    que a consola gera (formato CgkI...), mantendo as chaves internas.
+ * 4. Adicionar contas de teste e a impressão digital SHA-1 da chave de
+ *    upload (e da chave de assinatura da Play) nas credenciais Android.
  *
- * Depois disso: descomentar a dependência play-services-games-v2 em
- * app/build.gradle e trocar os métodos marcados com TODO pelas chamadas
- * reais (PlayGames.getAchievementsClient(activity).unlock(id), etc.).
- * Jogar sem login tem de continuar possível, com progresso local.
+ * Enquanto o ID do projeto for placeholder, nada disto arranca: o jogo
+ * funciona na mesma, só com progresso local. Com o ID real, o login é
+ * automático e silencioso (o SDK v2 autentica ao inicializar); nunca
+ * bloqueia o jogo e jogar sem login continua possível.
  */
 public class PlayGamesBridge {
     private static final String TAG = "YangZenPlayGames";
 
-    /** Chave interna -> ID real da Play Console (placeholder por agora). */
+    /** Chave interna -> ID real da Play Console. TODO: substituir os TODO_. */
     private static final Map<String, String> ACHIEVEMENT_IDS = new HashMap<>();
     private static final Map<String, String> LEADERBOARD_IDS = new HashMap<>();
 
     static {
-        for (Achievements.Achievement a : Achievements.ALL) {
-            ACHIEVEMENT_IDS.put(a.key, "TODO_" + a.key);
-        }
-        for (String key : Achievements.LEADERBOARDS) {
-            LEADERBOARD_IDS.put(key, "TODO_" + key);
-        }
+        // Conquistas de progresso nos níveis
+        ACHIEVEMENT_IDS.put("primeiro_salto", "TODO_primeiro_salto");
+        ACHIEVEMENT_IDS.put("patinhas_no_jardim", "TODO_patinhas_no_jardim");
+        ACHIEVEMENT_IDS.put("bloco_1_completo", "TODO_bloco_1_completo");
+        ACHIEVEMENT_IDS.put("meio_caminho", "TODO_meio_caminho");
+        ACHIEVEMENT_IDS.put("bloco_2_completo", "TODO_bloco_2_completo");
+        ACHIEVEMENT_IDS.put("quase_la", "TODO_quase_la");
+        ACHIEVEMENT_IDS.put("yang_zen_completo", "TODO_yang_zen_completo");
+        // Conquistas de peixes
+        ACHIEVEMENT_IDS.put("primeiro_peixe", "TODO_primeiro_peixe");
+        ACHIEVEMENT_IDS.put("cem_peixes", "TODO_cem_peixes");
+        ACHIEVEMENT_IDS.put("quinhentos_peixes", "TODO_quinhentos_peixes");
+        ACHIEVEMENT_IDS.put("mil_peixes", "TODO_mil_peixes");
+        ACHIEVEMENT_IDS.put("nivel_limpo", "TODO_nivel_limpo");
+        ACHIEVEMENT_IDS.put("bloco_limpo", "TODO_bloco_limpo");
+        // Conquistas de estrelas e mestria
+        ACHIEVEMENT_IDS.put("tres_estrelas", "TODO_tres_estrelas");
+        ACHIEVEMENT_IDS.put("dez_vezes_tres", "TODO_dez_vezes_tres");
+        ACHIEVEMENT_IDS.put("bloco_perfeito", "TODO_bloco_perfeito");
+        ACHIEVEMENT_IDS.put("tudo_perfeito", "TODO_tudo_perfeito");
+        // Conquistas de estilo e desafios
+        ACHIEVEMENT_IDS.put("salta_caes", "TODO_salta_caes");
+        ACHIEVEMENT_IDS.put("sem_molhar", "TODO_sem_molhar");
+        ACHIEVEMENT_IDS.put("intacta", "TODO_intacta");
+        ACHIEVEMENT_IDS.put("sete_vidas", "TODO_sete_vidas");
+        ACHIEVEMENT_IDS.put("mola_zen", "TODO_mola_zen");
+        ACHIEVEMENT_IDS.put("regresso", "TODO_regresso");
+        // Tabelas de classificação
+        LEADERBOARD_IDS.put("peixes_totais", "TODO_peixes_totais");
+        LEADERBOARD_IDS.put("estrelas_totais", "TODO_estrelas_totais");
+        LEADERBOARD_IDS.put("niveis_completos", "TODO_niveis_completos");
+        LEADERBOARD_IDS.put("pontos_totais", "TODO_pontos_totais");
     }
 
     private final Activity activity;
     private final Set<String> sentUnlocks = new HashSet<>();
+    private boolean initialized = false;
+    private volatile boolean authenticated = false;
+    private Game pendingSync; // sincronizar quando o login silencioso terminar
 
     public PlayGamesBridge(Activity activity) {
         this.activity = activity;
     }
 
-    /** True só quando todos os IDs reais estiverem mapeados. */
+    /** True quando o ID do projeto Play Games já é o real. */
+    public boolean isAppIdConfigured() {
+        String id = activity.getString(R.string.play_games_app_id);
+        return id != null && !id.startsWith("TODO_") && id.matches("\\d+");
+    }
+
+    /** True só quando projeto e todos os IDs de conquistas/tabelas são reais. */
     public boolean isConfigured() {
+        if (!isAppIdConfigured()) return false;
         for (String id : ACHIEVEMENT_IDS.values()) if (id.startsWith("TODO_")) return false;
         for (String id : LEADERBOARD_IDS.values()) if (id.startsWith("TODO_")) return false;
         return true;
     }
 
-    /** Login automático do Play Games (TODO: ligar ao SDK). */
+    public boolean isAuthenticated() {
+        return authenticated;
+    }
+
+    /**
+     * Inicializa o SDK e confirma o login automático silencioso.
+     * Não mostra ecrãs nem bloqueia: se falhar, o jogo segue sem login.
+     */
     public void signIn() {
-        if (!isConfigured()) {
-            Log.i(TAG, "Play Games ainda não configurado (IDs placeholder).");
+        if (!isAppIdConfigured()) {
+            Log.i(TAG, "Play Games ainda não configurado (ID do projeto placeholder).");
             return;
         }
-        // TODO: PlayGames.getGamesSignInClient(activity).signIn() ...
+        try {
+            if (!initialized) {
+                PlayGamesSdk.initialize(activity);
+                initialized = true;
+            }
+            PlayGames.getGamesSignInClient(activity).isAuthenticated()
+                    .addOnCompleteListener(task -> {
+                        authenticated = task.isSuccessful()
+                                && task.getResult() != null
+                                && task.getResult().isAuthenticated();
+                        Log.i(TAG, "Play Games autenticado: " + authenticated);
+                        if (authenticated && pendingSync != null) {
+                            Game game = pendingSync;
+                            pendingSync = null;
+                            syncProgress(game);
+                        }
+                    });
+        } catch (Exception e) {
+            Log.w(TAG, "Play Games indisponível: " + e.getMessage());
+        }
+    }
+
+    /** Login explícito (para um futuro botão no menu); pode mostrar ecrã da Google. */
+    public void signInExplicit() {
+        if (!isAppIdConfigured()) return;
+        try {
+            if (!initialized) {
+                PlayGamesSdk.initialize(activity);
+                initialized = true;
+            }
+            PlayGames.getGamesSignInClient(activity).signIn()
+                    .addOnCompleteListener(task -> authenticated = task.isSuccessful()
+                            && task.getResult() != null
+                            && task.getResult().isAuthenticated());
+        } catch (Exception e) {
+            Log.w(TAG, "Login Play Games falhou: " + e.getMessage());
+        }
     }
 
     /**
      * Envia conquistas cumpridas e tabelas atualizadas.
-     * Chamar no fim de cada nível e ao arrancar.
+     * Chamar no fim de cada nível e ao arrancar. Sem login ou sem IDs
+     * reais, regista no log e não faz mais nada.
      */
     public void syncProgress(Game game) {
+        if (!isAppIdConfigured()) return;
+        if (!authenticated) {
+            pendingSync = game; // tenta outra vez quando o login confirmar
+            return;
+        }
         Progress p = game.progress;
         for (String key : Achievements.unlockedKeys(p, game.totals())) {
             if (sentUnlocks.add(key)) unlockAchievement(key);
@@ -76,7 +170,7 @@ public class PlayGamesBridge {
         for (Achievements.Achievement a : Achievements.ALL) {
             if (a.incremental) {
                 int steps = Achievements.stepsDone(a, p, game.totals());
-                if (steps > 0) setAchievementSteps(a.key, steps);
+                if (steps > 0) setAchievementSteps(a.key, Math.min(steps, a.steps));
             }
         }
         submitScore("peixes_totais", p.totalBestFish());
@@ -87,32 +181,60 @@ public class PlayGamesBridge {
 
     public void unlockAchievement(String key) {
         String id = ACHIEVEMENT_IDS.get(key);
-        if (id == null || id.startsWith("TODO_")) {
-            Log.i(TAG, "Conquista cumprida (sem ID real ainda): " + key);
+        if (!ready(id)) {
+            Log.i(TAG, "Conquista cumprida (sem ID real/login ainda): " + key);
             return;
         }
-        // TODO: PlayGames.getAchievementsClient(activity).unlock(id);
+        try {
+            PlayGames.getAchievementsClient(activity).unlock(id);
+        } catch (Exception e) {
+            Log.w(TAG, "unlock falhou: " + e.getMessage());
+        }
     }
 
     public void setAchievementSteps(String key, int steps) {
         String id = ACHIEVEMENT_IDS.get(key);
-        if (id == null || id.startsWith("TODO_")) return;
-        // TODO: PlayGames.getAchievementsClient(activity).setSteps(id, steps);
+        if (!ready(id)) return;
+        try {
+            PlayGames.getAchievementsClient(activity).setSteps(id, steps);
+        } catch (Exception e) {
+            Log.w(TAG, "setSteps falhou: " + e.getMessage());
+        }
     }
 
     public void submitScore(String key, long score) {
         String id = LEADERBOARD_IDS.get(key);
-        if (id == null || id.startsWith("TODO_")) return;
-        // TODO: PlayGames.getLeaderboardsClient(activity).submitScore(id, score);
+        if (!ready(id) || score <= 0) return;
+        try {
+            PlayGames.getLeaderboardsClient(activity).submitScore(id, score);
+        } catch (Exception e) {
+            Log.w(TAG, "submitScore falhou: " + e.getMessage());
+        }
     }
 
+    /** Abre o ecrã de conquistas do Play Games (se houver login). */
     public void showAchievements() {
-        // TODO: abrir o ecrã de conquistas do Play Games.
-        Log.i(TAG, "showAchievements: ainda sem SDK ligado.");
+        if (!isAppIdConfigured() || !authenticated) return;
+        try {
+            PlayGames.getAchievementsClient(activity).getAchievementsIntent()
+                    .addOnSuccessListener(activity::startActivity);
+        } catch (Exception e) {
+            Log.w(TAG, "showAchievements falhou: " + e.getMessage());
+        }
     }
 
+    /** Abre o ecrã de tabelas do Play Games (se houver login). */
     public void showLeaderboards() {
-        // TODO: abrir o ecrã de tabelas do Play Games.
-        Log.i(TAG, "showLeaderboards: ainda sem SDK ligado.");
+        if (!isAppIdConfigured() || !authenticated) return;
+        try {
+            PlayGames.getLeaderboardsClient(activity).getAllLeaderboardsIntent()
+                    .addOnSuccessListener(activity::startActivity);
+        } catch (Exception e) {
+            Log.w(TAG, "showLeaderboards falhou: " + e.getMessage());
+        }
+    }
+
+    private boolean ready(String id) {
+        return authenticated && id != null && !id.startsWith("TODO_");
     }
 }

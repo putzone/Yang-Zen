@@ -212,6 +212,21 @@ public class Game {
         return totals;
     }
 
+    // ---------------- Música de fundo ----------------
+
+    /** Faixa que deve estar a tocar: menu ou cenário do nível atual. */
+    public int musicTrack() {
+        if (state == State.MENU || level == null) return Music.MENU;
+        return level.theme;
+    }
+
+    /** Volume efetivo da música: guardado, com mute e baixa na pausa. */
+    public float musicVolume() {
+        if (progress.muted) return 0f;
+        float duck = (state == State.PAUSED || state == State.GAME_OVER) ? 0.35f : 1f;
+        return progress.musicVolume * duck;
+    }
+
     // ---------------- Atualização ----------------
 
     public void update(float dt, Input input) {

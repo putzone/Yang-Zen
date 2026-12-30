@@ -23,6 +23,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
     private final Game game;
     private final Input input = new Input();
     private final SoundSynth sound = new SoundSynth();
+    private final MusicPlayer music = new MusicPlayer();
     private final Paint buttonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Thread thread;
     private volatile boolean running = false;
@@ -51,6 +52,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
 
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
         running = false;
+        music.stop();
         try {
             if (thread != null) thread.join(500);
         } catch (InterruptedException ignored) {
@@ -67,6 +69,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
             synchronized (game) {
                 game.update(dt, input);
                 drainSounds();
+                music.update(game.musicTrack(), game.musicVolume());
             }
             Canvas canvas = getHolder().lockCanvas();
             if (canvas != null) {

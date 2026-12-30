@@ -78,28 +78,33 @@ para apps novas em 2026).
 
 ## Play Games (pontos e conquistas)
 
-A ponte está em `android/.../PlayGamesBridge.java`, com as 23
-conquistas e 4 tabelas de `../yang-zen-playstore/CONQUISTAS.md` como
-chaves internas e IDs placeholder `TODO_...`. Falta, por ordem:
+O SDK Play Games Services v2 (22.1.0) já está integrado:
+`android/.../PlayGamesBridge.java` faz login automático silencioso,
+desbloqueia conquistas, regista passos incrementais e envia as 4
+tabelas, com as 23 conquistas de `../yang-zen-playstore/CONQUISTAS.md`
+mapeadas por chave interna. Os IDs ainda são placeholders `TODO_...`,
+por isso nada arranca até existirem os reais — o jogo funciona na
+mesma, só com progresso local. Falta, por ordem:
 
-1. Criar a app e o projeto Play Games na Play Console.
-2. Criar conquistas/tabelas (rascunho primeiro) e copiar os IDs
-   reais gerados para `PlayGamesBridge` e `strings.xml`
-   (`play_games_app_id`).
-3. Descomentar a dependência `play-services-games-v2` em
-   `android/app/build.gradle` e trocar os métodos TODO pelas chamadas
-   reais do SDK. O jogo já chama `syncProgress()` no fim de cada
-   nível, por isso o resto fica ligado de uma vez.
+1. Criar o projeto Play Games na Play Console e ligar a app.
+2. Pôr o ID numérico do projeto em `strings.xml` (`play_games_app_id`).
+3. Criar conquistas/tabelas (rascunho primeiro) e copiar os IDs
+   reais gerados (`CgkI...`) para `PlayGamesBridge`, um a um.
+4. Nas credenciais Android do projeto, adicionar o package
+   `com.putzone.yangzen` e as impressões digitais SHA-1 da chave de
+   upload e da chave de assinatura da Play; adicionar contas de teste.
 
 ## O que falta / próximos passos
 
 - Ícone da app com a Yang e gráfico de destaque para a loja
   (hoje a app usa o ícone predefinido do Android).
-- Música de fundo por cenário (os efeitos e miados já existem;
-  a música da versão web ainda não foi portada).
+- Música de fundo por cenário: feita (`core/Music.java` sintetiza um
+  loop por cenário e para o menu; Android e PC tocam em repetição,
+  com o volume guardado e mute respeitados).
 - Painel de volumes dentro do jogo (os volumes já são guardados
   no progresso; falta o ecrã com sliders).
-- Ligar o SDK do Play Games com os IDs reais (ver acima).
+- Pôr os IDs reais do Play Games (ver acima) e publicar a política
+  de privacidade atualizada com a secção Play Games.
 - Teste fechado na Play Console: 12+ testadores durante 14 dias
   antes de produção (ver `../yang-zen-playstore/PLANO.md`).
 

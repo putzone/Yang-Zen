@@ -31,7 +31,8 @@ android {
 
 dependencies {
     implementation project(':core')
-    // TODO Play Games: adicionar o SDK quando a app estiver criada na
-    // Play Console e os IDs reais existirem. Ver PlayGamesBridge.java.
-    // implementation 'com.google.android.gms:play-services-games-v2:21.0.0'
+    // Google Play Games Services v2 (conquistas e tabelas).
+    // Os IDs reais entram em PlayGamesBridge.java e strings.xml
+    // quando o projeto Play Games for criado na Play Console.
+    implementation 'com.google.android.gms:play-services-games-v2:22.1.0'
 }

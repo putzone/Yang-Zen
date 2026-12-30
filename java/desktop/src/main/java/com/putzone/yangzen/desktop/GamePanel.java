@@ -32,6 +32,7 @@ public class GamePanel extends JPanel {
     private final JFrame frame;
     private final Input input = new Input();
     private final SoundSynth sound = new SoundSynth();
+    private final MusicPlayer music = new MusicPlayer();
     private boolean fullscreen = false;
     private long lastNanos = System.nanoTime();
 
@@ -61,6 +62,7 @@ public class GamePanel extends JPanel {
             lastNanos = now;
             game.update(dt, input);
             drainSounds();
+            music.update(game.musicTrack(), game.musicVolume());
             repaint();
         });
         timer.start();
