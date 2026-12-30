@@ -3,6 +3,8 @@
 
     <application
         android:label="Yang Zen"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
 
         <!-- TODO Play Games: substituir pelo ID real do projeto Play Games
