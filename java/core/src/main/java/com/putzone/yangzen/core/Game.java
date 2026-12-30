@@ -1,0 +1,541 @@
+package com.putzone.yangzen.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * O motor do Yang Zen: estados, física e regras.
+ *
+ * Este ficheiro é o coração do jogo e é igual no PC e no Android.
+ * Quem o usa chama update() muitas vezes por segundo com o estado dos
+ * controlos, e draw() para desenhar. Os sons pedidos ficam na lista
+ * soundEvents, que a plataforma consome.
+ *
+ * Física pensada para se sentir bem: salto proporcional ao tempo de
+ * pressão (toque curto = saltinho, segurar = salto completo), pequena
+ * suspensão no topo, queda mais rápida que a subida, "coyote time"
+ * (ainda salta um instante depois de sair da beira) e memória do botão
+ * (carregar um instante antes de aterrar também salta).
+ */
+public class Game {
+
+    public enum State { MENU, PLAYING, PAUSED, LEVEL_COMPLETE, GAME_OVER, VICTORY }
+
+    // Constantes da física (píxeis e segundos).
+    private static final float GRAVITY = 1900f;
+    private static final float MOVE_SPEED = 300f;
+    private static final float JUMP_SPEED = 820f;
+    private static final float MAX_FALL = 980f;
+    private static final float COYOTE_TIME = 0.10f;
+    private static final float JUMP_BUFFER = 0.12f;
+
+    public final Progress progress;
+    public State state = State.MENU;
+    public final List<SoundEvent> soundEvents = new ArrayList<>();
+    /** Combo de peixes, para o som subir de tom. */
+    public int fishCombo = 0;
+
+    // Menu
+    public int menuBlock = 0;      // bloco visível: 0, 1 ou 2
+    public int menuSelected = 0;   // nível selecionado: 0..29
+    public String toast = "";      // mensagem curta no ecrã
+    public float toastTimer = 0f;
+    public float shakeTimer = 0f;  // abanar o cartão bloqueado
+    public int shakeLevel = -1;
+
+    // Nível atual
+    public Level level;
+    public float time = 0f;        // tempo total, para animações
+    public float cameraX = 0f;
+
+    // A Yang
+    public float catX, catY;       // canto superior esquerdo
+    public float catW = 44f, catH = 34f;
+    public float velX, velY;
+    public int facing = 1;
+    public boolean onGround;
+    public float runPhase = 0f;    // animação de galope
+    public float squash = 0f;      // esticar/achatar nos saltos
+    public String speech = "";     // balão de fala ("Mrrp!", "Miaaaau!")
+    public float speechTimer = 0f;
+    public float invulnerableTimer = 0f;
+
+    // Estado da tentativa
+    public int lives;
+    public int fishCaught;
+    public int score;
+    public float respawnX;
+    private boolean tookDamage;
+    private boolean puddleDamage;
+    private float coyoteTimer;
+    private float jumpBufferTimer;
+    private boolean jumpCutDone;
+    private Level.Platform standingOn;
+
+    // Resultado do último nível (para o ecrã de vitória)
+    public int lastStars;
+    public boolean lastUnlockedNew;
+
+    private final Achievements.LevelTotals totals;
+    /** Ouvinte opcional: a plataforma grava o progresso e envia conquistas. */
+    public Listener listener;
+
+    public interface Listener {
+        void onProgressChanged();
+        void onLevelCompleted(int levelIndex);
+    }
+
+    public Game(Progress progress) {
+        this.progress = progress;
+        this.totals = Achievements.LevelTotals.fromProgress(progress);
+        // O menu abre no nível desbloqueado mais alto, onde o jogador ficou.
+        menuSelected = progress.highestUnlocked();
+        menuBlock = menuSelected / Progress.BLOCK_SIZE;
+        long today = System.currentTimeMillis() / 86400000L;
+        if (progress.firstPlayedDay == 0) progress.firstPlayedDay = today;
+        progress.lastPlayedDay = today;
+    }
+
+    // ---------------- Menu ----------------
+
+    public void selectLevel(int index) {
+        if (index < 0 || index >= Progress.TOTAL_LEVELS) return;
+        if (index / Progress.BLOCK_SIZE >= progress.visibleBlocks()) {
+            lockedAttempt(index);
+            return;
+        }
+        if (!progress.isUnlocked(index)) {
+            lockedAttempt(index);
+            return;
+        }
+        if (menuSelected != index) {
+            menuSelected = index;
+            menuBlock = index / Progress.BLOCK_SIZE;
+            soundEvents.add(SoundEvent.SELECT);
+        }
+    }
+
+    private void lockedAttempt(int index) {
+        shakeLevel = index;
+        shakeTimer = 0.45f;
+        toast = "Bloqueado — passa o nível " + index + " primeiro";
+        toastTimer = 2.2f;
+        soundEvents.add(SoundEvent.DENIED);
+    }
+
+    public void menuMove(int delta) {
+        int next = menuSelected + delta;
+        if (next < 0) next = 0;
+        if (next >= Progress.TOTAL_LEVELS) next = Progress.TOTAL_LEVELS - 1;
+        selectLevel(next);
+    }
+
+    public void menuBlockMove(int delta) {
+        int next = menuBlock + delta;
+        if (next < 0 || next >= progress.visibleBlocks()) {
+            soundEvents.add(SoundEvent.DENIED);
+            return;
+        }
+        menuBlock = next;
+        selectLevel(menuBlock * Progress.BLOCK_SIZE);
+    }
+
+    // ---------------- Começar / terminar níveis ----------------
+
+    public void startLevel(int index) {
+        if (!progress.isUnlocked(index)) {
+            lockedAttempt(index);
+            return;
+        }
+        level = LevelGenerator.generate(index);
+        menuSelected = index;
+        menuBlock = index / Progress.BLOCK_SIZE;
+        lives = 3;
+        fishCaught = 0;
+        fishCombo = 0;
+        score = 0;
+        tookDamage = false;
+        puddleDamage = false;
+        respawnX = 90f;
+        placeCatAt(respawnX);
+        cameraX = 0f;
+        state = State.PLAYING;
+    }
+
+    private void placeCatAt(float x) {
+        catX = x;
+        catY = Level.GROUND_Y - catH;
+        velX = 0f;
+        velY = 0f;
+        invulnerableTimer = 1.0f;
+    }
+
+    private void completeLevel() {
+        int total = level.fish.size();
+        float ratio = total == 0 ? 1f : (float) fishCaught / total;
+        lastStars = ratio >= 0.85f ? 3 : (ratio >= 0.55f ? 2 : 1);
+        score += 500 + lives * 100;
+        lastUnlockedNew = progress.recordLevelResult(level.index, fishCaught, lastStars, score);
+
+        // Conquistas derivadas desta tentativa.
+        if (fishCaught >= total && total > 0) totals.anyLevelClean = true;
+        if (!puddleDamage) totals.anyLevelNoPuddle = true;
+        if (!tookDamage) totals.anyLevelNoDamage = true;
+        Achievements.LevelTotals fresh = Achievements.LevelTotals.fromProgress(progress);
+        totals.threeStarLevels = fresh.threeStarLevels;
+        totals.anyBlockPerfect = fresh.anyBlockPerfect;
+        // Bloco limpo: todos os peixes dos 10 níveis (pelos melhores resultados).
+        for (int b = 0; b < 3; b++) {
+            boolean clean = true;
+            for (int i = b * 10; i < b * 10 + 10; i++) {
+                if (!progress.completed[i] || progress.bestFish[i] < LevelGenerator.generate(i).fish.size()) {
+                    clean = false;
+                }
+            }
+            if (clean) totals.anyBlockClean = true;
+        }
+
+        soundEvents.add(SoundEvent.WIN);
+        soundEvents.add(SoundEvent.MEOW_PURR);
+        say("Mrrp!");
+        if (lastUnlockedNew && level.index + 1 < Progress.TOTAL_LEVELS) {
+            soundEvents.add(SoundEvent.UNLOCK);
+        }
+        if (listener != null) {
+            listener.onProgressChanged();
+            listener.onLevelCompleted(level.index);
+        }
+        state = (level.index == Progress.TOTAL_LEVELS - 1) ? State.VICTORY : State.LEVEL_COMPLETE;
+    }
+
+    public Achievements.LevelTotals totals() {
+        return totals;
+    }
+
+    // ---------------- Atualização ----------------
+
+    public void update(float dt, Input input) {
+        if (dt > 0.05f) dt = 0.05f; // ecrãs lentos não partem a física
+        time += dt;
+        if (toastTimer > 0) toastTimer -= dt;
+        if (shakeTimer > 0) shakeTimer -= dt;
+        if (speechTimer > 0) speechTimer -= dt;
+
+        switch (state) {
+            case MENU -> updateMenu(input);
+            case PLAYING -> updatePlaying(dt, input);
+            case PAUSED -> {
+                if (input.pausePressed || input.confirmPressed) state = State.PLAYING;
+                if (input.backPressed) state = State.MENU;
+            }
+            case LEVEL_COMPLETE -> {
+                if (input.confirmPressed) {
+                    int next = level.index + 1;
+                    if (next < Progress.TOTAL_LEVELS) startLevel(next);
+                }
+                if (input.backPressed) {
+                    menuSelected = Math.min(level.index + 1, Progress.TOTAL_LEVELS - 1);
+                    menuBlock = menuSelected / Progress.BLOCK_SIZE;
+                    state = State.MENU;
+                }
+            }
+            case GAME_OVER -> {
+                if (input.confirmPressed) startLevel(level.index);
+                if (input.backPressed) state = State.MENU;
+            }
+            case VICTORY -> {
+                if (input.confirmPressed || input.backPressed) state = State.MENU;
+            }
+        }
+        input.clearPressed();
+    }
+
+    private void updateMenu(Input input) {
+        if (input.left) { menuMove(-1); input.left = false; }
+        if (input.right) { menuMove(1); input.right = false; }
+        if (input.confirmPressed) startLevel(menuSelected);
+    }
+
+    private void updatePlaying(float dt, Input input) {
+        if (input.pausePressed || input.backPressed) {
+            state = State.PAUSED;
+            return;
+        }
+        if (invulnerableTimer > 0) invulnerableTimer -= dt;
+        if (squash != 0) squash *= Math.max(0f, 1f - dt * 10f);
+
+        // Plataformas móveis (vaivém horizontal) levam a Yang consigo.
+        for (Level.Platform p : level.platforms) {
+            p.dx = 0f;
+            if (p.moving) {
+                float oldX = p.x;
+                p.x = p.baseX + (float) Math.sin(time * p.moveSpeed + p.phase) * p.moveRange;
+                p.dx = p.x - oldX;
+            }
+        }
+        if (standingOn != null && standingOn.moving) catX += standingOn.dx;
+
+        // Andar.
+        float targetVx = 0f;
+        if (input.left) { targetVx = -MOVE_SPEED; facing = -1; }
+        if (input.right) { targetVx = MOVE_SPEED; facing = 1; }
+        float accel = onGround ? 2600f : 1700f;
+        if (velX < targetVx) velX = Math.min(targetVx, velX + accel * dt);
+        if (velX > targetVx) velX = Math.max(targetVx, velX - accel * dt);
+        if (onGround && Math.abs(velX) > 20f) runPhase += dt * Math.abs(velX) * 0.045f;
+
+        // Salto: memória do botão + coyote time.
+        if (input.jumpPressed) jumpBufferTimer = JUMP_BUFFER;
+        else if (jumpBufferTimer > 0) jumpBufferTimer -= dt;
+        if (onGround) coyoteTimer = COYOTE_TIME;
+        else if (coyoteTimer > 0) coyoteTimer -= dt;
+
+        boolean dropThrough = input.down && standingOn != null && !standingOn.ground;
+        if (jumpBufferTimer > 0 && coyoteTimer > 0 && !dropThrough) {
+            velY = -JUMP_SPEED;
+            onGround = false;
+            coyoteTimer = 0f;
+            jumpBufferTimer = 0f;
+            jumpCutDone = false;
+            squash = 0.35f;
+        }
+        // Salto variável: largar o botão a subir corta a subida.
+        if (!input.jumpHeld && velY < -260f && !jumpCutDone) {
+            velY = -260f;
+            jumpCutDone = true;
+        }
+
+        // Gravidade: suspensão no topo e queda mais rápida.
+        float gravity = GRAVITY;
+        if (Math.abs(velY) < 120f && !onGround) gravity *= 0.55f;
+        if (velY > 0) gravity *= 1.45f;
+        if (input.down && !onGround) gravity *= 2.2f; // queda rápida
+        velY = Math.min(MAX_FALL, velY + gravity * dt);
+
+        // Mover e colidir, eixo a eixo.
+        catX += velX * dt;
+        if (catX < 0) catX = 0;
+        if (catX > level.width - catW) catX = level.width - catW;
+
+        float oldBottom = catY + catH;
+        catY += velY * dt;
+        boolean wasGround = onGround;
+        onGround = false;
+        standingOn = null;
+        for (Level.Platform p : level.platforms) {
+            boolean overlapX = catX + catW > p.x + 4 && catX < p.x + p.w - 4;
+            if (!overlapX) continue;
+            float top = p.y;
+            if (velY >= 0 && oldBottom <= top + 14f && catY + catH >= top) {
+                if (dropThrough && !p.ground) continue;
+                catY = top - catH;
+                if (!wasGround && velY > 420f) squash = -0.3f;
+                velY = 0f;
+                onGround = true;
+                standingOn = p;
+            } else if (p.ground && velY < 0 && catY < top + p.h && catY + catH > top + p.h) {
+                catY = top + p.h;
+                velY = 0f;
+            }
+        }
+
+        // Cair num buraco.
+        if (catY > Draw.HEIGHT + 160f) {
+            loseLife("Miaaaau!");
+            return;
+        }
+
+        updateDogs(dt);
+        checkPickupsAndHazards();
+
+        // Chegar à casinha.
+        if (catX + catW >= level.goalX && onGround) {
+            completeLevel();
+            return;
+        }
+
+        // Câmara segue a Yang, antecipando a direção.
+        float targetCam = catX - Draw.WIDTH * 0.38f + facing * 60f;
+        targetCam = Math.max(0f, Math.min(level.width - Draw.WIDTH, targetCam));
+        cameraX += (targetCam - cameraX) * Math.min(1f, dt * 6f);
+    }
+
+    private void updateDogs(float dt) {
+        for (Level.Dog dog : level.dogs) {
+            if (dog.stomped) {
+                dog.stompTimer -= dt;
+                if (dog.stompTimer <= 0) dog.stomped = false;
+                continue;
+            }
+            dog.x += dog.dir * dog.speed * dt;
+            if (dog.x < dog.minX) { dog.x = dog.minX; dog.dir = 1; }
+            if (dog.x > dog.maxX) { dog.x = dog.maxX; dog.dir = -1; }
+            // A Yang bufa quando um cão se aproxima.
+            if (!dog.hissed && Math.abs(dog.x - catX) < 150f && Math.abs(catY + catH - dog.y) < 60f) {
+                dog.hissed = true;
+                soundEvents.add(SoundEvent.MEOW_HISS);
+                say("Fssst!");
+            }
+            if (Math.abs(dog.x - catX) > 320f) dog.hissed = false;
+        }
+    }
+
+    private void checkPickupsAndHazards() {
+        float cx = catX + catW / 2f;
+        float cy = catY + catH / 2f;
+
+        for (Level.Fish fish : level.fish) {
+            if (!fish.taken && Math.abs(fish.x - cx) < 36f && Math.abs(fish.y - cy) < 40f) {
+                fish.taken = true;
+                fishCaught++;
+                fishCombo++;
+                progress.fishLifetime++;
+                score += 50 + fishCombo * 10;
+                soundEvents.add(SoundEvent.FISH);
+                soundEvents.add(SoundEvent.MEOW_HAPPY);
+                say("Mrrp!");
+                if (listener != null) listener.onProgressChanged();
+            }
+        }
+
+        if (level.yarn != null && !level.yarn.taken
+                && Math.abs(level.yarn.x - cx) < 40f && Math.abs(level.yarn.y - cy) < 44f) {
+            level.yarn.taken = true;
+            lives++;
+            progress.yarnsCollected++;
+            score += 200;
+            soundEvents.add(SoundEvent.MEOW_PURR);
+            say("Miau!");
+            toast = "Vida extra! A Yang tem " + lives + " vidas";
+            toastTimer = 2.2f;
+            if (listener != null) listener.onProgressChanged();
+        }
+
+        for (Level.Checkpoint cp : level.checkpoints) {
+            if (!cp.active && cx >= cp.x) {
+                cp.active = true;
+                respawnX = cp.x;
+                soundEvents.add(SoundEvent.CHECKPOINT);
+                soundEvents.add(SoundEvent.MEOW_PURR);
+                toast = "Ponto de controlo!";
+                toastTimer = 1.6f;
+            }
+        }
+
+        // Almofadas/molas lançam a Yang bem alto.
+        for (Level.Cushion cushion : level.cushions) {
+            if (cushion.squash > 0) cushion.squash = Math.max(0f, cushion.squash - 0.06f);
+            boolean over = cx > cushion.x - 30f && cx < cushion.x + 30f;
+            boolean touching = catY + catH >= Level.GROUND_Y - 26f && catY + catH <= Level.GROUND_Y + 6f;
+            if (over && touching && velY >= -60f) {
+                velY = -1180f;
+                onGround = false;
+                jumpCutDone = true; // a mola manda: não cortar este salto
+                cushion.squash = 1f;
+                progress.cushionsUsed++;
+                soundEvents.add(SoundEvent.BOUNCE);
+                soundEvents.add(SoundEvent.MEOW_SURPRISE);
+                say("Miau?!");
+                if (listener != null) listener.onProgressChanged();
+            }
+        }
+
+        if (invulnerableTimer > 0) return;
+
+        // Poças: visíveis por cima do chão, tiram uma vida.
+        if (onGround && standingOn != null && standingOn.ground) {
+            for (Level.Puddle puddle : level.puddles) {
+                if (cx > puddle.x + 8f && cx < puddle.x + puddle.w - 8f) {
+                    puddleDamage = true;
+                    soundEvents.add(SoundEvent.SPLASH);
+                    loseLife("Fssst! Miaaaau!");
+                    return;
+                }
+            }
+        }
+
+        // Cães: pisar por cima vence; tocar de lado perde vida.
+        for (Level.Dog dog : level.dogs) {
+            if (dog.stomped) continue;
+            boolean overlapX = catX + catW > dog.x + 6 && catX < dog.x + 46f;
+            boolean overlapY = catY + catH > dog.y - 34f && catY < dog.y;
+            if (!overlapX || !overlapY) continue;
+            if (velY > 60f && catY + catH < dog.y - 12f) {
+                dog.stomped = true;
+                dog.stompTimer = 4f;
+                velY = -560f;
+                progress.dogsStomped++;
+                score += 100;
+                soundEvents.add(SoundEvent.STOMP);
+                soundEvents.add(SoundEvent.MEOW_HAPPY);
+                say("Mrrp!");
+                if (listener != null) listener.onProgressChanged();
+            } else {
+                loseLife("Miaaaau!");
+                return;
+            }
+        }
+    }
+
+    private void loseLife(String cry) {
+        lives--;
+        tookDamage = true;
+        fishCombo = 0;
+        soundEvents.add(SoundEvent.MEOW_HURT);
+        say(cry);
+        if (lives <= 0) {
+            soundEvents.add(SoundEvent.GAME_OVER);
+            state = State.GAME_OVER;
+        } else {
+            placeCatAt(respawnX);
+            cameraX = Math.max(0f, Math.min(level.width - Draw.WIDTH, respawnX - Draw.WIDTH * 0.38f));
+        }
+    }
+
+    private void say(String text) {
+        speech = text;
+        speechTimer = 1.1f;
+    }
+
+    // ---------------- Ponteiro (rato/toque), coordenadas virtuais 960x540 ----------------
+
+    /** Toque/clique simples. Devolve true se consumiu (menu, pausas, etc.). */
+    public boolean onTap(float x, float y) {
+        switch (state) {
+            case MENU -> {
+                // Tiles do bloco visível.
+                for (int i = 0; i < Progress.BLOCK_SIZE; i++) {
+                    int index = menuBlock * Progress.BLOCK_SIZE + i;
+                    float[] r = Renderer.tileRect(i, index == menuSelected);
+                    if (inside(x, y, r)) {
+                        if (index == menuSelected && progress.isUnlocked(index)) {
+                            startLevel(index);
+                        } else {
+                            selectLevel(index);
+                        }
+                        return true;
+                    }
+                }
+                // Setas de bloco.
+                if (inside(x, y, Renderer.BLOCK_PREV_RECT)) { menuBlockMove(-1); return true; }
+                if (inside(x, y, Renderer.BLOCK_NEXT_RECT)) { menuBlockMove(1); return true; }
+                // Botão Jogar.
+                if (inside(x, y, Renderer.PLAY_RECT)) { startLevel(menuSelected); return true; }
+                return false;
+            }
+            case PAUSED -> { state = State.PLAYING; return true; }
+            case LEVEL_COMPLETE -> {
+                int next = level.index + 1;
+                if (next < Progress.TOTAL_LEVELS) startLevel(next);
+                return true;
+            }
+            case GAME_OVER -> { startLevel(level.index); return true; }
+            case VICTORY -> { state = State.MENU; return true; }
+            default -> { return false; }
+        }
+    }
+
+    private static boolean inside(float x, float y, float[] r) {
+        return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
+    }
+}

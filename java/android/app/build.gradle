@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.putzone.yangzen'
+    // Apps novas na Google Play têm de visar API 36 ou superior (2026).
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.putzone.yangzen'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // A assinatura é configurada na Play Console / Android Studio
+            // com a chave de upload do Alexandre. Nunca guardar chaves aqui.
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation project(':core')
+    // TODO Play Games: adicionar o SDK quando a app estiver criada na
+    // Play Console e os IDs reais existirem. Ver PlayGamesBridge.java.
+    // implementation 'com.google.android.gms:play-services-games-v2:21.0.0'
+}

@@ -61,7 +61,7 @@ Notas de implementação:
 | `mola_zen` | Mola zen | Usa almofadas de salto 50 vezes. | 50 saltos de almofada (incremental) | 10 |
 | `regresso` | De volta ao jardim | Volta a jogar num dia diferente do primeiro. | Jogar em 2 dias distintos | 5 |
 
-Total: **23 conquistas**, 875 pontos. Cobrem a primeira hora (primeiro
+Total: **23 conquistas**, 790 pontos. Cobrem a primeira hora (primeiro
 peixe, primeiro salto, sete vidas), o meio do jogo (blocos, peixes,
 estrelas) e o fim (30 níveis, zen perfeito), sem exigir compras nem
 repetição excessiva.

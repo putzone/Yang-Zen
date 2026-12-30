@@ -1,0 +1,15 @@
+// Versão PC: Swing/Java2D, sem dependências externas.
+plugins { id 'application' }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+application {
+    mainClass = 'com.putzone.yangzen.desktop.Main'
+}
+
+dependencies {
+    implementation project(':core')
+}
