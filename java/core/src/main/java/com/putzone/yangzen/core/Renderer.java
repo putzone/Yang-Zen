@@ -3,11 +3,22 @@ package com.putzone.yangzen.core;
 /**
  * Desenha o jogo todo com as primitivas de Draw.
  *
+ * Gráficos aproximados aos do Space web Yang Zen: céu vivo em
+ * degradê com nuvens à deriva, pássaros, estrelas cadentes e
+ * partículas próprias de cada cenário (pétalas, folhas, neve,
+ * chuva, confetes, pirilampos, aurora...), colinas em três camadas
+ * com árvores/casas/cristais, plataformas com relva ondulada,
+ * flores a abanar e sombras suaves, e a Yang e os cães com
+ * animação mais rica (cauda em onda, galope, orelhas, bochechas).
+ *
  * Menu estilo PlayStation: fila horizontal de tiles quadrados sobre o
  * cenário do nível selecionado, tile focado maior com contorno branco
  * e brilho, título grande por baixo, botão Jogar em pílula branca e
  * os símbolos △○×□ discretos no fundo. Só aparecem os 10 níveis do
  * bloco atual; os bloqueados ficam a cinzento com cadeado.
+ *
+ * Tudo é determinístico (hash da posição no mundo) e limitado em
+ * quantidade, para manter o desempenho no telemóvel.
  */
 public class Renderer {
     // Retângulos partilhados com a deteção de toques no Game.
@@ -40,17 +51,45 @@ public class Renderer {
         }
         if (g.toastTimer > 0 && !g.toast.isEmpty()) {
             float w = 420f;
-            d.roundRect((Draw.WIDTH - w) / 2f, 18f, w, 40f, 20f, 0xCC1A1A2E);
-            d.text(g.toast, Draw.WIDTH / 2f, 44f, 19f, 0xFFFFFFFF, true, 1);
+            float pop = Math.min(1f, g.toastTimer * 4f);
+            d.roundRect((Draw.WIDTH - w) / 2f, 62f - pop * 6f, w, 40f, 20f, 0xDD1A1A2E);
+            d.roundRect((Draw.WIDTH - w) / 2f + 3f, 65f - pop * 6f, w - 6f, 14f, 7f, 0x22FFFFFF);
+            d.text(g.toast, Draw.WIDTH / 2f, 88f - pop * 6f, 19f, 0xFFFFFFFF, true, 1);
         }
+    }
+
+    // ---------------- Utilidades de cor e acaso determinístico ----------------
+
+    private static int mix(int a, int b, float t) {
+        int aa = (a >>> 24) & 0xFF, ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+        int ba = (b >>> 24) & 0xFF, br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
+        return ((int) (aa + (ba - aa) * t) << 24) | ((int) (ar + (br - ar) * t) << 16)
+                | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
+    }
+
+    private static int alpha(int color, int a) {
+        return (a << 24) | (color & 0x00FFFFFF);
+    }
+
+    /** Pseudo-aleatório estável entre 0 e 1 a partir de um inteiro. */
+    private static float hash(int n) {
+        int x = n * 1103515245 + 12345;
+        x = (x >>> 16) ^ x;
+        x = x * 1103515245 + 12345;
+        return ((x >>> 9) & 0x7FFFFF) / (float) 0x800000;
+    }
+
+    private static float wrap(float v, float period) {
+        float r = v % period;
+        return r < 0 ? r + period : r;
     }
 
     // ---------------- Menu estilo PlayStation ----------------
 
     private static void drawMenu(Game g, Draw d) {
         Themes.Theme theme = Themes.of(g.menuSelected);
-        d.verticalGradient(0, 0, Draw.WIDTH, Draw.HEIGHT, theme.skyTop, theme.skyBottom);
-        drawHills(d, theme, 0f, g.time);
+        int themeIndex = g.menuSelected % Themes.ALL.length;
+        drawBackground(d, theme, themeIndex, 0f, g.time);
         // Símbolos discretos no fundo.
         int ghost = theme.night ? 0x22FFFFFF : 0x22000000;
         d.text("△", 90, 130, 64, ghost, true, 1);
@@ -59,20 +98,23 @@ public class Renderer {
         d.text("□", 820, 480, 64, ghost, true, 1);
 
         int ink = theme.night ? 0xFFFFFFFF : 0xFF1A1A2E;
-        d.text("Yang Zen", Draw.WIDTH / 2f, 66f, 46f, ink, true, 1);
+        // Título com sombra e brilho, como no Space.
+        d.text("Yang Zen", Draw.WIDTH / 2f + 3f, 69f, 48f, 0x55000000, true, 1);
+        d.text("Yang Zen", Draw.WIDTH / 2f, 66f, 48f, ink, true, 1);
         d.text("A Yang, a gata branca de olhos verdes", Draw.WIDTH / 2f, 94f, 18f, ink, false, 1);
         String blockLabel = "Bloco " + (g.menuBlock + 1) + " de " + g.progress.visibleBlocks()
                 + " · Níveis " + (g.menuBlock * 10 + 1) + "–" + (g.menuBlock * 10 + 10);
-        d.text(blockLabel, Draw.WIDTH / 2f, 142f, 20f, ink, true, 1);
+        d.roundRect(Draw.WIDTH / 2f - 150f, 112f, 300f, 56f, 18f, theme.night ? 0x661A1A2E : 0x66FFFFFF);
+        d.text(blockLabel, Draw.WIDTH / 2f, 136f, 20f, ink, true, 1);
         String done = g.progress.completedCount() + " de 30 completos · "
-                + g.progress.totalStars() + " estrelas";
-        d.text(done, Draw.WIDTH / 2f, 164f, 16f, ink, false, 1);
+                + g.progress.totalStars() + " ★";
+        d.text(done, Draw.WIDTH / 2f, 160f, 16f, ink, false, 1);
 
         // Setas de bloco (só para blocos já desbloqueados).
         if (g.menuBlock > 0) d.text("‹", 46, 242, 52, ink, true, 1);
         if (g.menuBlock < g.progress.visibleBlocks() - 1) d.text("›", 914, 242, 52, ink, true, 1);
 
-        // Tiles dos 10 níveis do bloco.
+        // Tiles dos 10 níveis do bloco, cada um uma mini-cena do cenário.
         for (int i = 0; i < Progress.BLOCK_SIZE; i++) {
             int index = g.menuBlock * Progress.BLOCK_SIZE + i;
             boolean selected = index == g.menuSelected;
@@ -83,33 +125,53 @@ public class Renderer {
                 x += (float) Math.sin(g.time * 60f) * 4f;
             }
             Themes.Theme t = Themes.of(index);
+            // Sombra do tile.
+            d.roundRect(x + 3f, y + 5f, s, s, 12f, 0x33000000);
             if (unlocked) {
-                d.roundRect(x, y, s, s, 10f, t.skyBottom);
-                d.circle(x + s * 0.78f, y + s * 0.24f, s * 0.13f, t.accent);
-                d.oval(x + s * 0.05f, y + s * 0.52f, s * 0.9f, s * 0.42f, t.hill);
-                d.rect(x + 3f, y + s * 0.78f, s - 6f, s * 0.19f, t.groundTop);
-                drawCat(d, x + s * 0.5f, y + s * 0.78f, 0.55f, 1, 0f, false, false);
+                d.verticalGradient(x, y, s, s * 0.8f, t.skyTop, t.skyBottom);
+                d.roundRect(x, y, s, s, 12f, 0x00000000);
+                if (t.night) {
+                    for (int st = 0; st < 6; st++) {
+                        d.circle(x + s * (0.12f + hash(index * 31 + st) * 0.76f),
+                                y + s * (0.1f + hash(index * 57 + st) * 0.3f), 1.6f, 0xCCFFFFFF);
+                    }
+                }
+                d.circle(x + s * 0.78f, y + s * 0.24f, s * 0.16f, alpha(t.accent, 0x55));
+                d.circle(x + s * 0.78f, y + s * 0.24f, s * 0.11f, t.accent);
+                d.oval(x + 3f, y + s * 0.52f, s * 0.72f, s * 0.4f, mix(t.hill, t.skyBottom, 0.35f));
+                d.oval(x + s * 0.34f, y + s * 0.58f, s * 0.62f, s * 0.38f, t.hill);
+                d.rect(x + 2f, y + s * 0.78f, s - 4f, s * 0.2f, t.ground);
+                d.rect(x + 2f, y + s * 0.78f, s - 4f, s * 0.07f, t.groundTop);
+                float bob = selected ? (float) Math.abs(Math.sin(g.time * 4f)) * 3f : 0f;
+                drawCat(d, x + s * 0.5f, y + s * 0.8f - bob, 0.55f, 1,
+                        selected ? g.time * 6f : 0f, bob > 1.5f, false);
             } else {
-                d.roundRect(x, y, s, s, 10f, 0xFF3A3F4A);
+                d.verticalGradient(x, y, s, s, 0xFF454B59, 0xFF2E333F);
                 drawLock(d, x + s / 2f, y + s / 2f - 4f, s * 0.36f);
             }
             if (selected) {
-                // Contorno branco com brilho: desenhar moldura por linhas.
-                d.line(x - 3, y - 3, x + s + 3, y - 3, 4f, 0xFFFFFFFF);
-                d.line(x - 3, y + s + 3, x + s + 3, y + s + 3, 4f, 0xFFFFFFFF);
-                d.line(x - 3, y - 3, x - 3, y + s + 3, 4f, 0xFFFFFFFF);
-                d.line(x + s + 3, y - 3, x + s + 3, y + s + 3, 4f, 0xFFFFFFFF);
+                // Contorno branco com brilho pulsante.
+                int glow = alpha(0xFFFFFFFF, 0x66 + (int) (0x33 * Math.sin(g.time * 4f)));
+                for (float o : new float[]{7f, 3.5f}) {
+                    int c = o > 4f ? glow : 0xFFFFFFFF;
+                    d.line(x - o, y - o, x + s + o, y - o, 3.5f, c);
+                    d.line(x - o, y + s + o, x + s + o, y + s + o, 3.5f, c);
+                    d.line(x - o, y - o, x - o, y + s + o, 3.5f, c);
+                    d.line(x + s + o, y - o, x + s + o, y + s + o, 3.5f, c);
+                }
             }
             d.text(String.valueOf(index + 1), x + s / 2f, y + s + 22f, 17f, ink, true, 1);
             if (g.progress.completed[index]) {
+                d.roundRect(x + s / 2f - 26f, y + 4f, 52f, 20f, 10f, 0xAA1A1A2E);
                 d.text("★".repeat(Math.max(1, g.progress.stars[index])),
-                        x + s / 2f, y + 20f, 15f, 0xFFFFC93C, true, 1);
+                        x + s / 2f, y + 19f, 14f, 0xFFFFC93C, true, 1);
             }
         }
 
         // Detalhe do nível selecionado.
         Level sel = LevelGenerator.generate(g.menuSelected);
         String title = "Nível " + (g.menuSelected + 1) + " · " + sel.name;
+        d.text(title, Draw.WIDTH / 2f + 2f, 350f, 30f, 0x44000000, true, 1);
         d.text(title, Draw.WIDTH / 2f, 348f, 30f, ink, true, 1);
         String chips = sel.fish.size() + " peixes · Patinhas " + "●".repeat(sel.difficultyPaws()) + "○".repeat(5 - sel.difficultyPaws())
                 + " " + sel.difficultyLabel();
@@ -118,19 +180,325 @@ public class Renderer {
         } else if (!g.progress.isUnlocked(g.menuSelected)) {
             chips = "Passa o nível " + g.menuSelected + " para desbloquear";
         }
-        d.text(chips, Draw.WIDTH / 2f, 378f, 18f, ink, false, 1);
+        d.roundRect(Draw.WIDTH / 2f - 230f, 358f, 460f, 34f, 17f, theme.night ? 0x661A1A2E : 0x66FFFFFF);
+        d.text(chips, Draw.WIDTH / 2f, 380f, 18f, ink, false, 1);
 
-        // Botão Jogar em pílula branca.
-        d.roundRect(PLAY_RECT[0], PLAY_RECT[1], PLAY_RECT[2], PLAY_RECT[3], 26f, 0xFFFFFFFF);
+        // Botão Jogar em pílula branca, a pulsar de leve.
+        float pulse = 1f + (float) Math.sin(g.time * 3f) * 0.015f;
+        float bw = PLAY_RECT[2] * pulse, bh = PLAY_RECT[3] * pulse;
+        float bx = Draw.WIDTH / 2f - bw / 2f, by = PLAY_RECT[1] + PLAY_RECT[3] / 2f - bh / 2f;
+        d.roundRect(bx + 3f, by + 6f, bw, bh, bh / 2f, 0x44000000);
+        d.roundRect(bx, by, bw, bh, bh / 2f, 0xFFFFFFFF);
+        d.roundRect(bx + 8f, by + 5f, bw - 16f, bh * 0.38f, bh * 0.19f, 0xFFF2F2F7);
         d.text("▶  Jogar", Draw.WIDTH / 2f, PLAY_RECT[1] + 35f, 24f, 0xFF1A1A2E, true, 1);
         d.text("Setas escolhem · Enter joga · M silencia", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
+        drawForeground(d, theme, themeIndex, 0f, g.time);
     }
 
     private static void drawLock(Draw d, float cx, float cy, float s) {
         d.roundRect(cx - s / 2f, cy - s * 0.1f, s, s * 0.8f, 6f, 0xFF9AA3B2);
+        d.roundRect(cx - s / 2f, cy - s * 0.1f, s, s * 0.28f, 6f, 0xFFB7C0CF);
         d.oval(cx - s * 0.32f, cy - s * 0.75f, s * 0.64f, s * 0.8f, 0xFF9AA3B2);
         d.oval(cx - s * 0.18f, cy - s * 0.6f, s * 0.36f, s * 0.5f, 0xFF3A3F4A);
-        d.circle(cx, cy + s * 0.22f, s * 0.11f, 0xFF3A3F4A);
+        d.circle(cx, cy + s * 0.2f, s * 0.11f, 0xFF3A3F4A);
+        d.rect(cx - s * 0.035f, cy + s * 0.2f, s * 0.07f, s * 0.22f, 0xFF3A3F4A);
+    }
+
+    // ---------------- Céu vivo e cenário de fundo ----------------
+
+    private static void drawBackground(Draw d, Themes.Theme theme, int themeIndex, float cam, float time) {
+        // Céu em degradê de três tons, como no Space.
+        int mid = mix(theme.skyTop, theme.skyBottom, 0.55f);
+        d.verticalGradient(0, 0, Draw.WIDTH, Draw.HEIGHT * 0.55f, theme.skyTop, mid);
+        d.verticalGradient(0, Draw.HEIGHT * 0.55f, Draw.WIDTH, Draw.HEIGHT * 0.45f, mid, theme.skyBottom);
+
+        boolean cave = themeIndex == 9;
+        if (theme.night && !cave) drawStars(d, cam, time);
+        if (themeIndex == 11) drawAurora(d, time);
+        if (!cave) drawSunMoon(d, theme, time);
+        if (!cave) drawClouds(d, theme, themeIndex, cam, time);
+        if (!theme.night && themeIndex != 10) drawBirds(d, cam, time);
+        drawHills(d, theme, themeIndex, cam, time);
+        if (cave) drawCrystals(d, theme, cam, time);
+    }
+
+    private static void drawSunMoon(Draw d, Themes.Theme theme, float time) {
+        float cx = 830f, cy = 84f;
+        if (theme.night) {
+            d.circle(cx, cy, 52f, 0x22FFF7D6);
+            d.circle(cx, cy, 42f, 0x33FFF7D6);
+            d.circle(cx, cy, 34f, 0xFFF7F3D6);
+            d.circle(cx - 6f, cy - 4f, 6f, 0xFFE8E0BC);
+            d.circle(cx + 10f, cy + 12f, 4.5f, 0xFFE8E0BC);
+            d.circle(cx + 4f, cy - 16f, 3.5f, 0xFFE8E0BC);
+            d.circle(cx - 16f, cy - 10f, 30f, theme.skyTop);
+        } else {
+            // Raios a rodar devagar e halo a respirar.
+            float glow = 58f + (float) Math.sin(time * 1.6f) * 5f;
+            d.circle(cx, cy, glow, 0x33FFE08A);
+            d.circle(cx, cy, 48f, 0x44FFE08A);
+            for (int i = 0; i < 12; i++) {
+                double a = time * 0.12 + i * Math.PI / 6.0;
+                float x1 = cx + (float) Math.cos(a) * 44f, y1 = cy + (float) Math.sin(a) * 44f;
+                float x2 = cx + (float) Math.cos(a) * 58f, y2 = cy + (float) Math.sin(a) * 58f;
+                d.line(x1, y1, x2, y2, 5f, 0x66FFC93C);
+            }
+            d.circle(cx, cy, 38f, 0xFFFFE08A);
+            d.circle(cx, cy, 30f, 0xFFFFC93C);
+            d.circle(cx - 9f, cy - 10f, 11f, 0xFFFFD93C);
+        }
+    }
+
+    private static void drawStars(Draw d, float cam, float time) {
+        for (int i = 0; i < 80; i++) {
+            float x = wrap(i * 173f - cam * 0.08f, Draw.WIDTH);
+            float y = (i * 97f) % 300f + 14f;
+            float tw = 1.4f + (float) Math.sin(time * 3f + i * 1.7f) * 0.9f;
+            d.circle(x, y, Math.max(0.6f, tw), alpha(0xFFFFFFFF, 0x99 + (int) (0x55 * Math.sin(time * 2f + i))));
+            if (i % 17 == 0) { // estrela maior com brilho em cruz
+                d.line(x - 6f, y, x + 6f, y, 1.6f, 0x88FFFFFF);
+                d.line(x, y - 6f, x, y + 6f, 1.6f, 0x88FFFFFF);
+            }
+        }
+        // Estrela cadente de vez em quando.
+        float cycle = wrap(time, 7f);
+        if (cycle < 0.9f) {
+            float p = cycle / 0.9f;
+            float sx = 180f + hash((int) (time / 7f)) * 500f + p * 260f;
+            float sy = 40f + hash((int) (time / 7f) + 9) * 90f + p * 130f;
+            for (int i = 0; i < 6; i++) {
+                float f = i / 6f;
+                d.circle(sx - f * 70f, sy - f * 35f, 3f - f * 2.2f, alpha(0xFFFFFFFF, (int) (0xDD * (1f - f))));
+            }
+        }
+    }
+
+    private static void drawAurora(Draw d, float time) {
+        // Fitas lentas de luz verde e violeta sobre as montanhas.
+        for (int band = 0; band < 3; band++) {
+            int color = band == 1 ? 0x16B388FF : 0x1A7DFFB2;
+            for (int i = 0; i < 26; i++) {
+                float x = i * 38f;
+                float y = 60f + band * 34f + (float) Math.sin(time * 0.5f + i * 0.45f + band * 1.6f) * 22f;
+                d.oval(x - 30f, y, 90f, 17f + band * 6f, color);
+            }
+        }
+    }
+
+    private static void drawClouds(Draw d, Themes.Theme theme, int themeIndex, float cam, float time) {
+        int base = themeIndex == 10 ? 0xFF6B7B8D : (theme.night ? 0xFF2B3A6B : 0xFFFFFFFF);
+        for (int i = 0; i < 7; i++) {
+            float speed = 4f + hash(i * 7 + 1) * 7f;
+            float x = wrap(i * 210f + hash(i * 13) * 120f - cam * 0.12f + time * speed, Draw.WIDTH + 260f) - 130f;
+            float y = 34f + hash(i * 29) * 130f;
+            float s = 0.7f + hash(i * 41) * 0.8f;
+            int c = alpha(base, theme.night ? 0x99 : 0xD9);
+            int shade = alpha(mix(base, theme.skyTop, 0.35f), theme.night ? 0x88 : 0xB3);
+            d.oval(x - 46f * s, y + 8f * s, 92f * s, 30f * s, shade);
+            d.oval(x - 52f * s, y, 72f * s, 34f * s, c);
+            d.oval(x - 22f * s, y - 16f * s, 58f * s, 40f * s, c);
+            d.oval(x + 14f * s, y - 6f * s, 56f * s, 32f * s, c);
+            d.oval(x - 30f * s, y + 12f * s, 76f * s, 20f * s, c);
+        }
+    }
+
+    private static void drawBirds(Draw d, float cam, float time) {
+        for (int i = 0; i < 3; i++) {
+            float x = wrap(i * 340f + time * (16f + i * 5f) - cam * 0.2f, Draw.WIDTH + 160f) - 80f;
+            float y = 70f + i * 36f + (float) Math.sin(time * 1.3f + i * 2f) * 9f;
+            float flap = (float) Math.sin(time * 9f + i * 1.8f) * 6f;
+            int c = 0xAA2B3A4A;
+            d.line(x - 13f, y - flap, x, y + 2f, 3f, c);
+            d.line(x, y + 2f, x + 13f, y - flap, 3f, c);
+        }
+    }
+
+    private static void drawCrystals(Draw d, Themes.Theme theme, float cam, float time) {
+        // Gruta: cristais a brilhar no escuro, atrás e à frente.
+        for (int i = 0; i < 14; i++) {
+            float wx = i * 190f + hash(i * 17) * 90f;
+            float x = wrap(wx - cam * 0.35f, Draw.WIDTH + 240f) - 120f;
+            float h = 60f + hash(i * 23) * 110f;
+            float pulse = 0.75f + 0.25f * (float) Math.sin(time * 2f + i * 1.9f);
+            int glow = alpha(theme.accent, (int) (0x33 * pulse));
+            d.circle(x, Level.GROUND_Y - h * 0.5f, h * 0.3f, glow);
+            d.triangle(x - 16f, Level.GROUND_Y, x + 16f, Level.GROUND_Y, x, Level.GROUND_Y - h,
+                    mix(theme.groundTop, theme.accent, 0.35f));
+            d.triangle(x - 4f, Level.GROUND_Y, x + 10f, Level.GROUND_Y, x + 2f, Level.GROUND_Y - h * 0.72f,
+                    alpha(theme.accent, 0xCC));
+            // Estalactites no teto.
+            float th = 40f + hash(i * 37) * 70f;
+            d.triangle(x - 13f, 0f, x + 13f, 0f, x, th, mix(theme.hill, theme.accent, 0.18f));
+        }
+    }
+
+    private static void drawHills(Draw d, Themes.Theme theme, int themeIndex, float cam, float time) {
+        // Três camadas de colinas/montanhas com parallax.
+        for (int layer = 0; layer < 3; layer++) {
+            float parallax = 0.1f + layer * 0.13f;
+            float offset = -wrap(cam * parallax, 480f);
+            int color = layer == 0 ? mix(theme.hill, theme.skyBottom, 0.55f)
+                    : layer == 1 ? mix(theme.hill, theme.skyBottom, 0.25f) : theme.hill;
+            float baseY = 430f + layer * 36f;
+            float hillH = 240f - layer * 40f;
+            for (int i = -1; i < 4; i++) {
+                float hx = offset + i * 480f - 60f;
+                d.oval(hx, baseY - hillH, 560f, hillH * 1.15f, color);
+                if ((themeIndex == 5 || themeIndex == 11) && layer == 0) { // pico com neve
+                    d.triangle(hx + 232f, baseY - hillH + 30f, hx + 328f, baseY - hillH + 30f,
+                            hx + 280f, baseY - hillH - 4f, 0xDDFFFFFF);
+                }
+            }
+            // Decorações da camada da frente: árvores, casas, cactos...
+            if (layer == 2 && themeIndex != 9) {
+                float spacing = 150f;
+                int start = (int) Math.floor((cam * parallax) / spacing) - 1;
+                for (int k = start; k < start + 9; k++) {
+                    float x = k * spacing + hash(k * 3 + themeIndex) * 70f - cam * parallax;
+                    if (x < -80f || x > Draw.WIDTH + 80f) continue;
+                    float y = 492f + hash(k * 5) * 10f;
+                    drawScenery(d, theme, themeIndex, x, y, 0.8f + hash(k * 11) * 0.5f, k, time);
+                }
+            }
+        }
+    }
+
+    private static void drawScenery(Draw d, Themes.Theme theme, int themeIndex,
+                                    float x, float groundY, float s, int seed, float time) {
+        int dark = mix(theme.hill, 0xFF000000, 0.28f);
+        switch (themeIndex) {
+            case 1, 2, 10 -> { // telhados / rua / cidade: casinhas com janelas acesas
+                float w = 54f * s, h = (44f + hash(seed) * 30f) * s;
+                d.rect(x - w / 2f, groundY - h, w, h, dark);
+                d.triangle(x - w / 2f - 5f, groundY - h, x + w / 2f + 5f, groundY - h,
+                        x, groundY - h - 20f * s, mix(dark, 0xFF000000, 0.2f));
+                for (int wy = 0; wy < 2; wy++) {
+                    for (int wx = 0; wx < 2; wx++) {
+                        boolean lit = hash(seed * 7 + wy * 3 + wx) > 0.45f;
+                        d.rect(x - w * 0.3f + wx * w * 0.38f, groundY - h + 10f * s + wy * 20f * s,
+                                9f * s, 11f * s, lit ? 0xFFFFE08A : alpha(0xFF000000, 0x55));
+                    }
+                }
+            }
+            case 3 -> { // praia: palmeira a abanar
+                float sway = (float) Math.sin(time * 1.4f + seed) * 4f;
+                d.line(x, groundY, x + sway, groundY - 58f * s, 7f * s, 0xFF8A6A45);
+                for (int i = 0; i < 5; i++) {
+                    double a = Math.PI * (0.08 + i * 0.21);
+                    d.line(x + sway, groundY - 58f * s,
+                            x + sway + (float) Math.cos(a) * 34f * s,
+                            groundY - 58f * s - (float) Math.sin(a) * 20f * s + 8f * s, 5f * s, 0xFF3E9E6B);
+                }
+            }
+            case 5, 11 -> { // neve / aurora: pinheiros
+                d.rect(x - 3f * s, groundY - 14f * s, 6f * s, 14f * s, 0xFF5A4230);
+                for (int i = 0; i < 3; i++) {
+                    float w = (44f - i * 11f) * s, y = groundY - 12f * s - i * 20f * s;
+                    d.triangle(x - w / 2f, y, x + w / 2f, y, x, y - 30f * s,
+                            mix(0xFF2E6B5E, theme.hill, 0.25f));
+                    d.triangle(x - w * 0.22f, y - 16f * s, x + w * 0.22f, y - 16f * s, x, y - 30f * s, 0xCCFFFFFF);
+                }
+            }
+            case 6 -> { // deserto: cato
+                d.roundRect(x - 7f * s, groundY - 52f * s, 14f * s, 52f * s, 7f * s, 0xFF2E8B7A);
+                d.roundRect(x - 20f * s, groundY - 40f * s, 10f * s, 22f * s, 5f * s, 0xFF2E8B7A);
+                d.roundRect(x + 11f * s, groundY - 46f * s, 10f * s, 26f * s, 5f * s, 0xFF2E8B7A);
+                d.circle(x, groundY - 56f * s, 5f * s, 0xFFFF6B9D);
+            }
+            case 8 -> { // festa: poste com bandeirinhas
+                d.line(x, groundY, x, groundY - 66f * s, 5f * s, 0xFF4A3F7A);
+                int[] cols = {0xFFFF6B9D, 0xFFFFC93C, 0xFF6BB8FF, 0xFF7DFFB2};
+                for (int i = 0; i < 4; i++) {
+                    float fx = x + 4f + i * 15f * s;
+                    float fy = groundY - 64f * s + (float) Math.sin(time * 3f + seed + i) * 2.5f + i * 2f;
+                    d.triangle(fx, fy, fx + 12f * s, fy + 2f, fx + 6f * s, fy + 13f * s, cols[(seed + i) & 3]);
+                }
+                d.circle(x, groundY - 70f * s, 6f * s, 0x66FFC93C);
+                d.circle(x, groundY - 70f * s, 3.5f * s, 0xFFFFC93C);
+            }
+            default -> { // jardim / floresta / rio: árvore redonda
+                d.rect(x - 4f * s, groundY - 30f * s, 8f * s, 30f * s, 0xFF6B4A2B);
+                int leaf = themeIndex == 4 ? 0xFFD96C2E : mix(theme.groundTop, 0xFF1E6B3A, 0.35f);
+                float sway = (float) Math.sin(time * 1.2f + seed * 1.7f) * 2f;
+                d.circle(x + sway, groundY - 52f * s, 26f * s, leaf);
+                d.circle(x - 18f * s + sway, groundY - 38f * s, 18f * s, mix(leaf, theme.skyBottom, 0.18f));
+                d.circle(x + 18f * s + sway, groundY - 38f * s, 18f * s, mix(leaf, 0xFF000000, 0.12f));
+                if (themeIndex != 4) {
+                    for (int i = 0; i < 4; i++) {
+                        d.circle(x + (hash(seed * 13 + i) - 0.5f) * 40f * s,
+                                groundY - (40f + hash(seed * 19 + i) * 24f) * s, 3f * s, 0xFFFF6B9D);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Partículas ambientes próprias de cada cenário, como no Space. */
+    private static void drawAmbient(Draw d, int themeIndex, float cam, float time) {
+        int count = themeIndex == 10 ? 70 : 34;
+        for (int i = 0; i < count; i++) {
+            float seedA = hash(i * 101 + themeIndex * 7);
+            float seedB = hash(i * 57 + 3);
+            switch (themeIndex) {
+                case 10 -> { // chuva inclinada
+                    float x = wrap(seedA * 1100f - cam * 0.6f - time * 190f, Draw.WIDTH + 80f) - 40f;
+                    float y = wrap(seedB * 620f + time * 560f, 620f) - 40f;
+                    d.line(x, y, x - 5f, y + 17f, 2f, 0x88BFE3FF);
+                }
+                case 5, 11 -> { // neve a cair e a balançar
+                    float x = wrap(seedA * 1040f - cam * 0.4f + (float) Math.sin(time + i) * 16f, Draw.WIDTH + 40f) - 20f;
+                    float y = wrap(seedB * 580f + time * (26f + seedA * 30f), 580f) - 20f;
+                    d.circle(x, y, 1.8f + seedB * 2.4f, 0xDDFFFFFF);
+                }
+                case 2, 9 -> { // pirilampos / motas a brilhar
+                    float x = wrap(seedA * 1040f - cam * 0.5f + (float) Math.sin(time * 0.7f + i * 2.1f) * 26f, Draw.WIDTH + 40f) - 20f;
+                    float y = 190f + seedB * 250f + (float) Math.cos(time * 0.9f + i * 1.7f) * 16f;
+                    float glow = 0.5f + 0.5f * (float) Math.sin(time * 2.4f + i * 2.7f);
+                    int c = themeIndex == 9 ? 0xFF7DF9FF : 0xFFFFE08A;
+                    d.circle(x, y, 6f, alpha(c, (int) (0x33 * glow)));
+                    d.circle(x, y, 2.2f, alpha(c, (int) (0xEE * glow)));
+                }
+                case 4, 0 -> { // folhas de outono / pétalas a tombar
+                    float x = wrap(seedA * 1100f - cam * 0.5f - time * 34f + (float) Math.sin(time * 1.8f + i) * 20f, Draw.WIDTH + 60f) - 30f;
+                    float y = wrap(seedB * 600f + time * (30f + seedA * 26f), 600f) - 30f;
+                    int c = themeIndex == 4 ? (i % 2 == 0 ? 0xFFE07B39 : 0xFFC94F4F) : 0xFFFFB7D5;
+                    float tumble = (float) Math.abs(Math.sin(time * 3f + i * 1.9f));
+                    d.oval(x - 5f, y - 3f, 10f, 3f + tumble * 5f, alpha(c, 0xCC));
+                }
+                case 8 -> { // confetes da festa
+                    float x = wrap(seedA * 1040f - cam * 0.5f + (float) Math.sin(time * 2f + i) * 18f, Draw.WIDTH + 40f) - 20f;
+                    float y = wrap(seedB * 600f + time * (36f + seedA * 30f), 600f) - 30f;
+                    int[] cols = {0xFFFF6B9D, 0xFFFFC93C, 0xFF6BB8FF, 0xFF7DFFB2, 0xFFB388FF};
+                    d.rect(x, y, 7f, 3f + (float) Math.abs(Math.sin(time * 4f + i)) * 5f, alpha(cols[i % 5], 0xDD));
+                }
+                default -> { // brilhos suaves (praia, rio, deserto, telhados)
+                    float x = wrap(seedA * 1040f - cam * 0.45f + time * 12f, Draw.WIDTH + 40f) - 20f;
+                    float y = 120f + seedB * 330f + (float) Math.sin(time * 1.1f + i * 2.3f) * 12f;
+                    float glow = 0.4f + 0.6f * (float) Math.abs(Math.sin(time * 1.8f + i * 1.3f));
+                    d.circle(x, y, 2.4f, alpha(0xFFFFFFFF, (int) (0xAA * glow)));
+                }
+            }
+        }
+    }
+
+    /** Silhuetas escuras em primeiro plano, parallax mais rápido = profundidade. */
+    private static void drawForeground(Draw d, Themes.Theme theme, int themeIndex, float cam, float time) {
+        int c = alpha(mix(theme.hill, 0xFF000000, 0.4f), theme.night ? 0x77 : 0x55);
+        float spacing = 46f;
+        int start = (int) Math.floor((cam * 1.25f) / spacing) - 1;
+        for (int k = start; k < start + 24; k++) {
+            float x = k * spacing + hash(k * 7) * 22f - cam * 1.25f;
+            float h = 10f + hash(k * 13) * 18f;
+            float sway = (float) Math.sin(time * 2f + k * 1.4f) * 3f;
+            d.triangle(x - 7f, Draw.HEIGHT + 2f, x + 7f, Draw.HEIGHT + 2f, x + sway, Draw.HEIGHT - h, c);
+            d.triangle(x + 6f, Draw.HEIGHT + 2f, x + 17f, Draw.HEIGHT + 2f,
+                    x + 12f + sway, Draw.HEIGHT - h * 0.7f, c);
+        }
+        // Vinheta suave nos cantos.
+        d.rect(0, 0, Draw.WIDTH, 26f, 0x14000000);
+        d.rect(0, Draw.HEIGHT - 30f, Draw.WIDTH, 30f, 0x1A000000);
+        d.rect(0, 0, 22f, Draw.HEIGHT, 0x10000000);
+        d.rect(Draw.WIDTH - 22f, 0, 22f, Draw.HEIGHT, 0x10000000);
     }
 
     // ---------------- Nível ----------------
@@ -138,63 +506,87 @@ public class Renderer {
     private static void drawLevel(Game g, Draw d) {
         Level level = g.level;
         Themes.Theme theme = Themes.ALL[level.theme];
-        d.verticalGradient(0, 0, Draw.WIDTH, Draw.HEIGHT, theme.skyTop, theme.skyBottom);
-        drawHills(d, theme, g.cameraX, g.time);
-        if (theme.night) drawStars(d, g.cameraX, g.time);
-
+        drawBackground(d, theme, level.theme, g.cameraX, g.time);
         float cam = g.cameraX;
 
         // Plataformas e chão.
         for (Level.Platform p : level.platforms) {
             float x = p.x - cam;
             if (x + p.w < -40 || x > Draw.WIDTH + 40) continue;
-            d.rect(x, p.y, p.w, p.h, theme.ground);
-            d.rect(x, p.y, p.w, 14f, theme.groundTop);
-            if (p.moving) {
-                d.rect(x + 6, p.y + p.h - 6, p.w - 12, 4f, theme.accent);
-            }
+            drawPlatform(d, theme, level.theme, p, x, g.time);
         }
 
-        // Poças bem visíveis por cima do chão, com rebordo molhado escuro.
+        // Poças bem visíveis por cima do chão, com rebordo molhado e ondinhas.
         for (Level.Puddle puddle : level.puddles) {
             float x = puddle.x - cam;
             if (x + puddle.w < 0 || x > Draw.WIDTH) continue;
-            d.oval(x - 6, Level.GROUND_Y - 7, puddle.w + 12, 18f, 0xFF2E4A5E);
-            d.oval(x, Level.GROUND_Y - 5, puddle.w, 14f, 0xFF4AA3DF);
-            d.oval(x + puddle.w * 0.2f, Level.GROUND_Y - 3, puddle.w * 0.35f, 6f, 0xFFBFE3FF);
+            d.oval(x - 7, Level.GROUND_Y - 8, puddle.w + 14, 19f, 0xFF2E4A5E);
+            d.oval(x, Level.GROUND_Y - 6, puddle.w, 15f, 0xFF4AA3DF);
+            d.oval(x + 4, Level.GROUND_Y - 4, puddle.w - 8, 9f, 0xFF6BB8E8);
+            float ripple = wrap(g.time * 0.5f + puddle.x * 0.01f, 1f);
+            d.oval(x + puddle.w * 0.5f - ripple * puddle.w * 0.32f, Level.GROUND_Y - 4,
+                    ripple * puddle.w * 0.64f, 5f, alpha(0xFFBFE3FF, (int) (0x99 * (1f - ripple))));
+            float streak = wrap(g.time * 26f + puddle.x, puddle.w);
+            d.oval(x + streak, Level.GROUND_Y - 3.5f, 20f, 3.5f, 0x99DFF3FF);
         }
 
-        // Almofadas/molas.
+        // Almofadas/molas com mola, brilho e setas a indicar o salto.
         for (Level.Cushion cushion : level.cushions) {
             float x = cushion.x - cam;
             if (x < -60 || x > Draw.WIDTH + 60) continue;
             float squashY = cushion.squash * 10f;
-            d.roundRect(x - 30, Level.GROUND_Y - 24 + squashY, 60, 24 - squashY, 10f, 0xFFFF6B9D);
-            d.roundRect(x - 30, Level.GROUND_Y - 24 + squashY, 60, 9f, 5f, 0xFFFF9EC4);
-            d.line(x - 16, Level.GROUND_Y - 2, x + 16, Level.GROUND_Y - 2, 3f, 0xFF8A8F98);
+            float breathe = cushion.squash > 0 ? 0f : (float) Math.sin(g.time * 3f + cushion.x) * 1.6f;
+            d.oval(x - 30, Level.GROUND_Y - 4, 60, 10f, 0x33000000);
+            // Mola por baixo.
+            for (int i = 0; i < 3; i++) {
+                float yy = Level.GROUND_Y - 3f - i * 4f;
+                d.line(x - 14f, yy, x + 14f, yy - 3f, 2.6f, 0xFF8A8F98);
+            }
+            d.roundRect(x - 30, Level.GROUND_Y - 26 + squashY + breathe, 60, 24 - squashY, 11f, 0xFFFF6B9D);
+            d.roundRect(x - 30, Level.GROUND_Y - 26 + squashY + breathe, 60, 10f, 6f, 0xFFFF9EC4);
+            d.circle(x, Level.GROUND_Y - 15 + squashY + breathe, 4f, 0xFFD94F7E);
+            // Setinhas a subir.
+            float up = wrap(g.time * 1.4f + cushion.x * 0.02f, 1f);
+            int ac = alpha(0xFFFFFFFF, (int) (0xCC * (1f - up)));
+            float ay = Level.GROUND_Y - 38f - up * 22f;
+            d.line(x - 9f, ay + 8f, x, ay, 3.5f, ac);
+            d.line(x, ay, x + 9f, ay + 8f, 3.5f, ac);
         }
 
-        // Pontos de controlo (bandeiras).
+        // Pontos de controlo (bandeiras com patinha).
         for (Level.Checkpoint cp : level.checkpoints) {
             float x = cp.x - cam;
             if (x < -60 || x > Draw.WIDTH + 60) continue;
-            d.line(x, Level.GROUND_Y, x, Level.GROUND_Y - 92f, 5f, 0xFF6B4A2B);
+            d.oval(x - 14, Level.GROUND_Y - 4, 28, 8f, 0x33000000);
+            d.line(x, Level.GROUND_Y, x, Level.GROUND_Y - 94f, 5f, 0xFF6B4A2B);
+            d.circle(x, Level.GROUND_Y - 97f, 5f, 0xFFFFC93C);
             int flag = cp.active ? 0xFF57A639 : 0xFFB9C0CC;
-            float wave = (float) Math.sin(g.time * 6f + cp.x) * 4f;
-            d.triangle(x, Level.GROUND_Y - 92f, x, Level.GROUND_Y - 58f,
-                    x + 46f, Level.GROUND_Y - 75f + wave, flag);
+            if (cp.active) d.circle(x + 22f, Level.GROUND_Y - 76f, 26f, 0x3357A639);
+            // Tecido com onda a viajar.
+            for (int i = 0; i < 4; i++) {
+                float fx = x + i * 11f;
+                float wave = (float) Math.sin(g.time * 7f + cp.x * 0.05f - i * 0.9f) * (2f + i * 1.4f);
+                float fh = 34f - i * 5f;
+                d.rect(fx, Level.GROUND_Y - 92f + wave, 11.5f, fh, mix(flag, 0xFF000000, i * 0.07f));
+            }
+            // Patinha na bandeira.
+            float px = x + 15f, py = Level.GROUND_Y - 74f + (float) Math.sin(g.time * 7f + cp.x * 0.05f - 1.2f) * 3f;
+            d.oval(px - 5f, py - 2f, 10f, 8f, 0xEEFFFFFF);
+            d.circle(px - 6f, py - 6f, 2.6f, 0xEEFFFFFF);
+            d.circle(px, py - 8f, 2.6f, 0xEEFFFFFF);
+            d.circle(px + 6f, py - 6f, 2.6f, 0xEEFFFFFF);
         }
 
         // Casinha no fim.
         drawHouse(d, level.goalX - cam, theme, g.time);
 
-        // Peixes a brilhar.
+        // Peixes a brilhar e a abanar a cauda.
         for (Level.Fish fish : level.fish) {
             if (fish.taken) continue;
             float x = fish.x - cam;
             if (x < -40 || x > Draw.WIDTH + 40) continue;
             float bob = (float) Math.sin(g.time * 3f + fish.x * 0.05f) * 4f;
-            drawFish(d, x, fish.y + bob);
+            drawFish(d, x, fish.y + bob, g.time + fish.x * 0.1f);
         }
 
         // Novelo de vida extra.
@@ -202,10 +594,20 @@ public class Renderer {
             float x = level.yarn.x - cam;
             if (x > -60 && x < Draw.WIDTH + 60) {
                 float bob = (float) Math.sin(g.time * 2.4f) * 5f;
-                d.circle(x, level.yarn.y + bob, 20f, 0xFFFF6B9D);
-                d.line(x - 16, level.yarn.y + bob - 8, x + 16, level.yarn.y + bob + 8, 3f, 0xFFD94F7E);
-                d.line(x - 16, level.yarn.y + bob + 8, x + 16, level.yarn.y + bob - 8, 3f, 0xFFD94F7E);
-                d.text("♥", x, level.yarn.y + bob - 28f, 20f, 0xFFFF6B9D, true, 1);
+                float cy = level.yarn.y + bob;
+                d.circle(x, cy, 30f, 0x33FF6B9D);
+                d.circle(x, cy, 20f, 0xFFFF6B9D);
+                d.circle(x - 6f, cy - 7f, 7f, 0xFFFF9EC4);
+                for (int i = -2; i <= 2; i++) {
+                    d.line(x - 17f, cy + i * 7f, x + 17f, cy - i * 7f, 2.6f, 0xFFD94F7E);
+                    d.line(x + i * 7f, cy - 17f, x - i * 7f, cy + 17f, 2.2f, 0xFFE85D8E);
+                }
+                // Fio solto a ondular.
+                float w1 = (float) Math.sin(g.time * 4f) * 6f;
+                d.line(x + 16f, cy + 12f, x + 30f, cy + 20f + w1, 3f, 0xFFFF6B9D);
+                d.line(x + 30f, cy + 20f + w1, x + 42f, cy + 14f - w1, 3f, 0xFFFF6B9D);
+                float hp = 1f + (float) Math.sin(g.time * 5f) * 0.15f;
+                d.text("♥", x, cy - 30f, 20f * hp, 0xFFFF6B9D, true, 1);
             }
         }
 
@@ -216,186 +618,426 @@ public class Renderer {
             drawDog(d, x + 26f, dog.y, dog.dir, g.time, dog.stomped);
         }
 
+        drawAmbient(d, level.theme, cam, g.time);
+
         // A Yang (pisca quando invulnerável).
         boolean blink = g.invulnerableTimer > 0 && ((int) (g.time * 12f) % 2 == 0)
                 && g.state == Game.State.PLAYING;
         if (!blink) {
             float cx = g.catX - cam + g.catW / 2f;
             float feetY = g.catY + g.catH;
-            // Sombra dinâmica.
-            d.oval(cx - 24, Math.min(Level.GROUND_Y + 6f, feetY + 30f), 48, 10f, 0x33000000);
-            drawCat(d, cx, feetY, 1f + g.squash * 0.4f, g.facing, g.runPhase,
-                    !g.onGround, g.speechTimer > 0);
+            // Sombra dinâmica: encolhe e clareia quando a Yang sobe.
+            float groundBelow = groundBelow(g);
+            float height = Math.max(0f, groundBelow - feetY);
+            float shadowScale = Math.max(0.35f, 1f - height / 320f);
+            d.oval(cx - 26f * shadowScale, groundBelow + 3f, 52f * shadowScale, 11f * shadowScale,
+                    alpha(0xFF000000, (int) (0x55 * shadowScale)));
+            // Esticar com a velocidade vertical, além do squash.
+            float stretch = g.onGround ? 0f : Math.max(-0.18f, Math.min(0.22f, -g.velY / 4200f));
+            drawCat(d, cx, feetY, 1f + g.squash * 0.4f + stretch, g.facing, g.runPhase,
+                    !g.onGround, g.speechTimer > 0, g.time, Math.abs(g.velX) > 30f && g.onGround);
             if (g.speechTimer > 0 && !g.speech.isEmpty()) {
-                float w = 30f + g.speech.length() * 11f;
-                d.roundRect(cx - w / 2f, g.catY - 52f, w, 32f, 14f, 0xFFFFFFFF);
-                d.text(g.speech, cx, g.catY - 30f, 17f, 0xFF1A1A2E, true, 1);
+                float w = 34f + g.speech.length() * 11f;
+                float by = g.catY - 56f + (float) Math.sin(g.time * 6f) * 2f;
+                d.roundRect(cx - w / 2f + 2f, by + 3f, w, 32f, 14f, 0x33000000);
+                d.roundRect(cx - w / 2f, by, w, 32f, 14f, 0xFFFFFFFF);
+                d.triangle(cx - 6f, by + 30f, cx + 8f, by + 30f, cx, by + 42f, 0xFFFFFFFF);
+                d.text(g.speech, cx, by + 22f, 17f, 0xFF1A1A2E, true, 1);
             }
         }
+        drawForeground(d, theme, level.theme, cam, g.time);
     }
 
-    private static void drawHills(Draw d, Themes.Theme theme, float cam, float time) {
-        // Sol ou lua.
-        if (theme.night) {
-            d.circle(830, 84, 34f, 0xFFF7F3D6);
-            d.circle(814, 74, 30f, theme.skyTop);
+    /** Y da plataforma mais alta por baixo da Yang (para a sombra). */
+    private static float groundBelow(Game g) {
+        float cx = g.catX + g.catW / 2f;
+        float feet = g.catY + g.catH;
+        float best = Level.GROUND_Y;
+        float bestDist = Float.MAX_VALUE;
+        for (Level.Platform p : g.level.platforms) {
+            if (cx >= p.x && cx <= p.x + p.w && p.y >= feet - 6f && p.y - feet < bestDist) {
+                bestDist = p.y - feet;
+                best = p.y;
+            }
+        }
+        return best;
+    }
+
+    private static void drawPlatform(Draw d, Themes.Theme theme, int themeIndex,
+                                     Level.Platform p, float x, float time) {
+        boolean wooden = !p.ground;
+        // Sombra suave por baixo das plataformas suspensas.
+        if (wooden) d.oval(x + 8f, p.y + p.h + 16f, p.w - 16f, 14f, 0x2A000000);
+        int body = wooden ? 0xFF8A5A33 : theme.ground;
+        int bodyDark = mix(body, 0xFF000000, 0.28f);
+        d.rect(x, p.y, p.w, p.h, body);
+        d.verticalGradient(x, p.y + p.h * 0.45f, p.w, p.h * 0.55f, alpha(bodyDark, 0), alpha(bodyDark, 0x99));
+        if (wooden) {
+            // Tábuas com veios e pregos.
+            for (float px = x + 26f; px < x + p.w - 6f; px += 30f) {
+                d.line(px, p.y + 13f, px, p.y + p.h - 3f, 2.4f, 0xFF6B4226);
+            }
+            d.line(x + 4f, p.y + p.h - 5f, x + p.w - 4f, p.y + p.h - 5f, 2.4f, 0xFF6B4226);
+            d.circle(x + 10f, p.y + p.h - 9f, 2.4f, 0xFF4A3423);
+            d.circle(x + p.w - 10f, p.y + p.h - 9f, 2.4f, 0xFF4A3423);
         } else {
-            d.circle(830, 84, 38f, 0xFFFFE08A);
-            d.circle(830, 84, 30f, 0xFFFFC93C);
-        }
-        // Colinas em duas camadas com parallax.
-        for (int layer = 0; layer < 2; layer++) {
-            float offset = -(cam * (0.18f + layer * 0.16f)) % 480f;
-            int color = layer == 0 ? theme.hill : theme.groundTop;
-            float baseY = layer == 0 ? 470f : 505f;
-            for (int i = -1; i < 4; i++) {
-                d.oval(offset + i * 480f - 60f, baseY - 150f, 560f, 260f, color);
+            // Pedrinhas e manchas na terra, estáveis no mundo.
+            int start = (int) Math.floor(p.x / 52f);
+            int end = (int) Math.ceil((p.x + p.w) / 52f);
+            for (int k = start; k <= end; k++) {
+                float sx = k * 52f + hash(k * 3 + 1) * 34f - (p.x - x);
+                if (sx < x + 6f || sx > x + p.w - 6f) continue;
+                float sy = p.y + 30f + hash(k * 7 + 2) * Math.max(8f, p.h - 48f);
+                d.oval(sx, sy, 9f + hash(k * 11) * 13f, 6f + hash(k * 13) * 7f,
+                        alpha(mix(body, 0xFFFFFFFF, 0.16f), 0x88));
+                d.oval(sx + 16f, sy + 14f, 6f, 4f, alpha(bodyDark, 0x88));
             }
         }
-    }
-
-    private static void drawStars(Draw d, float cam, float time) {
-        for (int i = 0; i < 70; i++) {
-            float x = (i * 173f - cam * 0.1f) % Draw.WIDTH;
-            if (x < 0) x += Draw.WIDTH;
-            float y = (i * 97f) % 300f + 16f;
-            float tw = 1.6f + (float) Math.sin(time * 3f + i) * 0.9f;
-            d.circle(x, y, tw, 0xFFFFFFFF);
+        // Topo: faixa com borda ondulada (relva/neve/areia conforme o cenário).
+        float topH = wooden ? 11f : 15f;
+        d.rect(x, p.y, p.w, topH, theme.groundTop);
+        d.rect(x, p.y, p.w, 4f, mix(theme.groundTop, 0xFFFFFFFF, 0.3f));
+        for (float sx = x + 4f; sx < x + p.w; sx += 17f) {
+            d.circle(sx, p.y + topH - 1f, 8.5f, theme.groundTop);
+        }
+        if (p.moving) {
+            float glow = 0.6f + 0.4f * (float) Math.sin(time * 5f + p.phase);
+            d.rect(x + 6, p.y + p.h - 6, p.w - 12, 4f, alpha(theme.accent, (int) (0xFF * glow)));
+            d.oval(x + 10f, p.y + p.h + 4f, p.w - 20f, 10f, alpha(theme.accent, 0x33));
+        }
+        // Tufos e flores a abanar na brisa (não na gruta nem na neve).
+        if (themeIndex != 9 && themeIndex != 5 && themeIndex != 11) {
+            int start = (int) Math.floor(p.x / 64f);
+            int end = (int) Math.ceil((p.x + p.w) / 64f);
+            for (int k = start; k <= end; k++) {
+                if (hash(k * 17 + themeIndex) < 0.38f) continue;
+                float sx = k * 64f + hash(k * 19) * 40f - (p.x - x);
+                if (sx < x + 8f || sx > x + p.w - 8f) continue;
+                float sway = (float) Math.sin(time * 2.6f + k * 1.7f) * 3f;
+                int blade = mix(theme.groundTop, 0xFF14532D, 0.4f);
+                d.line(sx, p.y + 2f, sx - 5f + sway, p.y - 11f, 2.6f, blade);
+                d.line(sx + 4f, p.y + 2f, sx + 4f + sway, p.y - 14f, 2.6f, blade);
+                d.line(sx + 8f, p.y + 2f, sx + 13f + sway, p.y - 10f, 2.6f, blade);
+                if (hash(k * 23) > 0.55f) { // florinha
+                    int[] cols = {0xFFFF6B9D, 0xFFFFC93C, 0xFFFFFFFF, 0xFFB388FF};
+                    int fc = cols[(k & 3 + 4) % 4];
+                    float fx = sx + 4f + sway, fy = p.y - 16f;
+                    for (int petal = 0; petal < 5; petal++) {
+                        double a = petal * Math.PI * 2.0 / 5.0;
+                        d.circle(fx + (float) Math.cos(a) * 4f, fy + (float) Math.sin(a) * 4f, 3.2f, fc);
+                    }
+                    d.circle(fx, fy, 2.8f, 0xFFFFC93C);
+                }
+            }
         }
     }
 
     private static void drawHouse(Draw d, float x, Themes.Theme theme, float time) {
-        if (x < -220 || x > Draw.WIDTH + 220) return;
+        if (x < -240 || x > Draw.WIDTH + 240) return;
         float gy = Level.GROUND_Y;
+        // Caminho de pedras e flores à porta.
+        for (int i = 0; i < 4; i++) {
+            d.oval(x + 30f + i * 6f - i * 26f, gy - 3f, 30f - i * 3f, 8f, 0xFFB9C0CC);
+        }
+        d.oval(x - 16f, gy - 6f, 170f, 14f, 0x33000000);
+        // Chaminé com fumo a subir.
+        d.rect(x + 88f, gy - 158f, 20f, 44f, 0xFF9A5A4A);
+        d.rect(x + 84f, gy - 164f, 28f, 9f, 0xFF7A4538);
+        for (int i = 0; i < 4; i++) {
+            float p = wrap(time * 0.22f + i * 0.25f, 1f);
+            float sx = x + 98f + p * 34f + (float) Math.sin(time * 2f + i * 2f) * 5f;
+            float sy = gy - 172f - p * 62f;
+            d.circle(sx, sy, 7f + p * 13f, alpha(0xFFFFFFFF, (int) (0x99 * (1f - p))));
+        }
+        // Paredes com sombra lateral e tábuas.
         d.rect(x, gy - 104f, 128f, 104f, 0xFFFFF3E0);
-        d.triangle(x - 14f, gy - 104f, x + 142f, gy - 104f, x + 64f, gy - 168f, 0xFFC94F4F);
-        d.roundRect(x + 46f, gy - 66f, 38f, 66f, 8f, 0xFF6B4A2B);
-        d.circle(x + 76f, gy - 34f, 4f, 0xFFFFC93C);
-        d.rect(x + 14f, gy - 84f, 26f, 26f, 0xFFFFE08A);
-        d.rect(x + 90f, gy - 84f, 26f, 26f, 0xFFFFE08A);
-        // Lanterna acesa.
-        float glow = 10f + (float) Math.sin(time * 5f) * 2f;
-        d.circle(x + 64f, gy - 84f, glow, 0x66FFC93C);
-        d.circle(x + 64f, gy - 84f, 5f, 0xFFFFC93C);
+        d.rect(x + 104f, gy - 104f, 24f, 104f, 0xFFF0DDBE);
+        for (int i = 1; i < 4; i++) d.line(x + 4f, gy - 104f + i * 26f, x + 124f, gy - 104f + i * 26f, 2f, 0xFFE8D3B0);
+        // Telhado com telhas.
+        d.triangle(x - 16f, gy - 102f, x + 144f, gy - 102f, x + 64f, gy - 172f, 0xFFC94F4F);
+        d.triangle(x + 64f, gy - 172f, x + 144f, gy - 102f, x + 96f, gy - 102f, 0xFFB03E3E);
+        for (int i = 0; i < 3; i++) {
+            float yy = gy - 122f - i * 17f;
+            float inset = 18f + i * 19f;
+            d.line(x - 8f + inset * 0.55f, yy, x + 136f - inset * 0.55f, yy, 3f, 0xFFA83A3A);
+        }
+        d.circle(x + 64f, gy - 172f, 6f, 0xFF8A2F2F);
+        // Porta em arco, janelas acesas com cortinas.
+        d.roundRect(x + 44f, gy - 70f, 42f, 70f, 16f, 0xFF6B4A2B);
+        d.roundRect(x + 50f, gy - 64f, 30f, 58f, 12f, 0xFF7A5636);
+        d.circle(x + 76f, gy - 34f, 4.5f, 0xFFFFC93C);
+        d.oval(x + 56f, gy - 56f, 18f, 22f, 0xFFFFE08A); // janelinha da porta
+        for (float wx : new float[]{x + 13f, x + 91f}) {
+            d.circle(wx + 13f, gy - 70f, 24f, 0x33FFC93C);
+            d.roundRect(wx - 3f, gy - 88f, 32f, 32f, 5f, 0xFF8A5A33);
+            d.rect(wx, gy - 85f, 26f, 26f, 0xFFFFE08A);
+            d.rect(wx, gy - 85f, 8f, 26f, 0xFFFF9EC4);
+            d.rect(wx + 18f, gy - 85f, 8f, 26f, 0xFFFF9EC4);
+            d.line(wx + 13f, gy - 85f, wx + 13f, gy - 59f, 2.5f, 0xFF8A5A33);
+            d.roundRect(wx - 5f, gy - 58f, 36f, 7f, 3f, 0xFF8A5A33);
+            d.circle(wx + 4f, gy - 60f, 4f, 0xFFFF6B9D);
+            d.circle(wx + 22f, gy - 60f, 4f, 0xFFFFC93C);
+        }
+        // Lanterna acesa a balançar.
+        float swing = (float) Math.sin(time * 2.2f) * 4f;
+        d.line(x + 64f, gy - 104f, x + 64f + swing, gy - 88f, 2.5f, 0xFF4A3423);
+        float glow = 13f + (float) Math.sin(time * 5f) * 2.5f;
+        d.circle(x + 64f + swing, gy - 82f, glow, 0x55FFC93C);
+        d.roundRect(x + 58f + swing, gy - 90f, 12f, 16f, 4f, 0xFF4A3423);
+        d.circle(x + 64f + swing, gy - 82f, 4.5f, 0xFFFFE08A);
     }
 
     private static void drawFish(Draw d, float x, float y) {
-        d.oval(x - 17, y - 10, 34, 20, 0xFFFF9F43);
-        d.triangle(x + 12, y, x + 26, y - 11, x + 26, y + 11, 0xFFFF7B2E);
-        d.circle(x - 8, y - 2, 3.2f, 0xFF1A1A2E);
-        d.line(x + 2, y - 8, x + 2, y + 8, 2.5f, 0xFFFF7B2E);
+        drawFish(d, x, y, 0f);
+    }
+
+    private static void drawFish(Draw d, float x, float y, float phase) {
+        float wag = (float) Math.sin(phase * 7f) * 4f;
+        d.circle(x, y, 21f, 0x1FFFC93C); // halo dourado
+        d.triangle(x + 11f, y, x + 27f, y - 12f + wag, x + 27f, y + 12f + wag, 0xFFFF7B2E);
+        d.oval(x - 18f, y - 11f, 36f, 22f, 0xFFFF9F43);
+        d.oval(x - 18f, y - 11f, 36f, 11f, 0xFFFFB35E);
+        d.oval(x - 14f, y + 2f, 24f, 8f, 0xFFFFE3B3); // barriga clara
+        d.line(x + 1f, y - 9f, x + 1f, y + 9f, 3f, 0xFFFF7B2E);
+        d.line(x + 8f, y - 7f, x + 8f, y + 7f, 2.6f, 0xFFFF7B2E);
+        d.triangle(x - 2f, y - 10f, x + 7f, y - 10f, x + 2f, y - 17f, 0xFFFF7B2E); // barbatana
+        d.circle(x - 9f, y - 2f, 3.6f, 0xFF1A1A2E);
+        d.circle(x - 10f, y - 3.5f, 1.4f, 0xFFFFFFFF);
+        // Brilho que pisca.
+        float sparkle = (float) Math.abs(Math.sin(phase * 2.6f));
+        if (sparkle > 0.88f) {
+            float sx = x - 14f, sy = y - 14f;
+            d.line(sx - 6f, sy, sx + 6f, sy, 2f, 0xEEFFFFFF);
+            d.line(sx, sy - 6f, sx, sy + 6f, 2f, 0xEEFFFFFF);
+        }
     }
 
     /** A Yang: branca, olhos verdes, coleira castanha. cx/feetY = centro e pés. */
     static void drawCat(Draw d, float cx, float feetY, float scale, int facing,
                         float runPhase, boolean airborne, boolean mouthOpen) {
+        drawCat(d, cx, feetY, scale, facing, runPhase, airborne, mouthOpen, 0f, runPhase != 0f);
+    }
+
+    static void drawCat(Draw d, float cx, float feetY, float scale, int facing,
+                        float runPhase, boolean airborne, boolean mouthOpen,
+                        float time, boolean running) {
         float s = scale;
-        float bodyW = 46f * s, bodyH = 28f * s;
-        float bodyY = feetY - bodyH - 10f * s;
-        // Cauda ondulante.
-        float tailBaseX = cx - facing * bodyW * 0.48f;
-        float wag = (float) Math.sin(runPhase * 2f) * 6f * s;
-        d.line(tailBaseX, bodyY + 8f * s, tailBaseX - facing * 18f * s,
-                bodyY - 14f * s + wag, 7f * s, 0xFFFFFFFF);
-        d.line(tailBaseX - facing * 18f * s, bodyY - 14f * s + wag,
-                tailBaseX - facing * 26f * s, bodyY - 30f * s + wag * 1.6f, 6f * s, 0xFFFFFFFF);
-        // Pernas a galopar.
-        float legSwing = airborne ? 8f * s : (float) Math.sin(runPhase) * 10f * s;
-        d.line(cx - 14f * s, bodyY + bodyH - 4f * s, cx - 14f * s + legSwing, feetY, 7f * s, 0xFFFFFFFF);
-        d.line(cx + 14f * s, bodyY + bodyH - 4f * s, cx + 14f * s - legSwing, feetY, 7f * s, 0xFFFFFFFF);
-        // Corpo.
-        d.oval(cx - bodyW / 2f, bodyY, bodyW, bodyH, 0xFFFFFFFF);
-        d.oval(cx - bodyW / 2f, bodyY, bodyW, bodyH * 0.45f, 0xFFF2EDE4);
-        // Cabeça.
-        float headR = 17f * s;
-        float headX = cx + facing * (bodyW / 2f - 2f * s);
-        float headY = bodyY + 2f * s;
-        // Orelhas.
-        d.triangle(headX - headR * 0.8f, headY - headR * 0.5f,
-                headX - headR * 0.25f, headY - headR * 0.75f,
-                headX - headR * 0.55f, headY - headR * 1.45f, 0xFFFFFFFF);
-        d.triangle(headX + headR * 0.25f, headY - headR * 0.75f,
-                headX + headR * 0.85f, headY - headR * 0.45f,
-                headX + headR * 0.6f, headY - headR * 1.45f, 0xFFFFFFFF);
-        d.circle(headX, headY, headR, 0xFFFFFFFF);
-        // Coleira castanha com guizo.
-        d.line(headX - headR * 0.75f, headY + headR * 0.72f,
-                headX + headR * 0.75f, headY + headR * 0.72f, 6f * s, 0xFF8A5A33);
-        d.circle(headX + facing * 4f * s, headY + headR * 0.95f, 4.5f * s, 0xFFFFC93C);
-        // Olho verde e focinho.
-        d.circle(headX + facing * headR * 0.42f, headY - headR * 0.12f, 4.2f * s, 0xFF2E9E5B);
-        d.circle(headX + facing * headR * 0.42f, headY - headR * 0.12f, 1.8f * s, 0xFF1A1A2E);
-        d.triangle(headX + facing * headR * 0.78f, headY + headR * 0.22f,
-                headX + facing * headR * 1.0f, headY + headR * 0.22f,
-                headX + facing * headR * 0.89f, headY + headR * 0.42f, 0xFFFF9EC4);
+        float bodyW = 48f * s, bodyH = 29f * s;
+        float bob = running && !airborne ? (float) Math.abs(Math.sin(runPhase)) * 3.5f * s : 0f;
+        float bodyY = feetY - bodyH - 11f * s - bob;
+        int fur = 0xFFFFFFFF;
+        int furShade = 0xFFE9E2D4;
+        int furFar = 0xFFDDD5C4;
+        // Cauda segmentada: onda a viajar da base à ponta.
+        float tailBaseX = cx - facing * bodyW * 0.46f;
+        float tailBaseY = bodyY + 9f * s;
+        float px = tailBaseX, py = tailBaseY;
+        for (int i = 1; i <= 4; i++) {
+            float f = i / 4f;
+            float wave = (float) Math.sin(runPhase * 1.6f + time * 3f - f * 3.2f) * 7f * s * f;
+            float nx = tailBaseX - facing * (10f + f * 22f) * s;
+            float ny = tailBaseY - f * 30f * s + wave;
+            d.line(px, py, nx, ny, (8f - f * 3f) * s, i == 4 ? furShade : fur);
+            px = nx; py = ny;
+        }
+        // Pernas afastadas (galope: pares juntos), mais escuras.
+        float legSwing = airborne ? 9f * s : (running ? (float) Math.sin(runPhase) * 12f * s : 0f);
+        float legLift = airborne ? 6f * s : (running ? Math.max(0f, (float) Math.sin(runPhase + 1.2f)) * 5f * s : 0f);
+        d.line(cx - 13f * s, bodyY + bodyH - 5f * s, cx - 13f * s + legSwing * 0.85f, feetY - legLift, 7f * s, furFar);
+        d.line(cx + 13f * s, bodyY + bodyH - 5f * s, cx + 13f * s - legSwing * 0.85f, feetY - (running ? 5f * s - legLift : 0f), 7f * s, furFar);
+        // Corpo com sombreado suave e barriga.
+        d.oval(cx - bodyW / 2f, bodyY, bodyW, bodyH, fur);
+        d.oval(cx - bodyW / 2f + 3f * s, bodyY + bodyH * 0.52f, bodyW - 6f * s, bodyH * 0.46f, furShade);
+        d.oval(cx - bodyW * 0.34f, bodyY + 2f * s, bodyW * 0.6f, bodyH * 0.36f, 0xFFFFFFFF);
+        // Peito felpudo.
+        float chestX = cx + facing * bodyW * 0.36f;
+        d.circle(chestX, bodyY + bodyH * 0.62f, 10f * s, fur);
+        d.circle(chestX - facing * 6f * s, bodyY + bodyH * 0.78f, 8f * s, fur);
+        // Pernas próximas.
+        d.line(cx - 15f * s, bodyY + bodyH - 4f * s, cx - 15f * s - legSwing, feetY - (running ? 5f * s - legLift : 0f), 7.5f * s, fur);
+        d.line(cx + 15f * s, bodyY + bodyH - 4f * s, cx + 15f * s + legSwing, feetY - legLift, 7.5f * s, fur);
+        d.oval(cx - 15f * s - legSwing - 5f * s, feetY - 5f * s - (running ? 5f * s - legLift : 0f), 11f * s, 6f * s, fur);
+        d.oval(cx + 15f * s + legSwing - 5f * s, feetY - 5f * s - legLift, 11f * s, 6f * s, fur);
+        // Cabeça, com inclinação curiosa quando parada.
+        float headR = 17.5f * s;
+        float headX = cx + facing * (bodyW / 2f - 1f * s);
+        float headY = bodyY + 1f * s - bob * 0.4f;
+        float earFlop = airborne ? 3f * s : (running ? (float) Math.sin(runPhase * 2f) * 2f * s : 0f);
+        float twitch = (time > 0 && wrap(time, 4.7f) < 0.18f) ? 2.5f * s : 0f;
+        // Orelhas com interior rosa.
+        d.triangle(headX - headR * 0.82f, headY - headR * 0.45f,
+                headX - headR * 0.22f, headY - headR * 0.78f,
+                headX - headR * 0.58f, headY - headR * 1.5f + earFlop + twitch, fur);
+        d.triangle(headX + headR * 0.22f, headY - headR * 0.78f,
+                headX + headR * 0.88f, headY - headR * 0.4f,
+                headX + headR * 0.62f, headY - headR * 1.5f + earFlop, fur);
+        d.triangle(headX - headR * 0.62f, headY - headR * 0.62f,
+                headX - headR * 0.36f, headY - headR * 0.76f,
+                headX - headR * 0.54f, headY - headR * 1.22f + earFlop + twitch, 0xFFFFB7D5);
+        d.triangle(headX + headR * 0.4f, headY - headR * 0.76f,
+                headX + headR * 0.68f, headY - headR * 0.56f,
+                headX + headR * 0.6f, headY - headR * 1.22f + earFlop, 0xFFFFB7D5);
+        d.circle(headX, headY, headR, fur);
+        d.oval(headX - headR * 0.7f, headY + headR * 0.45f, headR * 1.4f, headR * 0.55f, furShade);
+        // Bochecha rosada e focinho.
+        d.circle(headX + facing * headR * 0.52f, headY + headR * 0.34f, 5f * s, 0x55FF9EC4);
+        d.oval(headX + facing * headR * 0.42f - 8f * s, headY + headR * 0.18f, 17f * s, 13f * s, 0xFFFFFBF2);
+        // Coleira castanha com guizo a balançar.
+        float bellSwing = (float) Math.sin(runPhase * 2f + time * 4f) * 2.5f * s;
+        d.line(headX - headR * 0.55f, headY + headR * 0.78f,
+                headX + headR * 0.55f, headY + headR * 0.78f, 6.5f * s, 0xFF8A5A33);
+        d.circle(headX + facing * 4f * s + bellSwing, headY + headR * 0.98f, 4.8f * s, 0xFFFFC93C);
+        d.circle(headX + facing * 4f * s + bellSwing - 1.5f * s, headY + headR * 0.92f, 1.6f * s, 0xFFFFE8A0);
+        // Olho verde grande com brilho; pisca de vez em quando.
+        boolean blinkEye = time > 0 && wrap(time + 1.3f, 3.9f) < 0.13f && !mouthOpen;
+        float eyeX = headX + facing * headR * 0.4f, eyeY = headY - headR * 0.14f;
+        if (blinkEye) {
+            d.line(eyeX - 4f * s, eyeY, eyeX + 4f * s, eyeY, 2.4f * s, 0xFF2E9E5B);
+        } else {
+            d.circle(eyeX, eyeY, 4.8f * s, 0xFF2E9E5B);
+            d.circle(eyeX, eyeY, 2.1f * s, 0xFF12351F);
+            d.circle(eyeX - facing * 1.6f * s, eyeY - 1.8f * s, 1.5f * s, 0xFFFFFFFF);
+        }
+        // Nariz rosa e boca.
+        d.triangle(headX + facing * headR * 0.76f, headY + headR * 0.2f,
+                headX + facing * headR * 1.0f, headY + headR * 0.2f,
+                headX + facing * headR * 0.88f, headY + headR * 0.42f, 0xFFFF8FA3);
         if (mouthOpen) {
-            d.oval(headX + facing * headR * 0.55f - 5f * s, headY + headR * 0.42f,
-                    10f * s, 8f * s, 0xFF8A3B4F);
+            d.oval(headX + facing * headR * 0.52f - 5.5f * s, headY + headR * 0.4f,
+                    11f * s, 9f * s, 0xFF8A3B4F);
+            d.oval(headX + facing * headR * 0.52f - 3.5f * s, headY + headR * 0.52f,
+                    7f * s, 4.5f * s, 0xFFFF8FA3);
+        } else {
+            d.line(headX + facing * headR * 0.88f, headY + headR * 0.42f,
+                    headX + facing * headR * 0.72f, headY + headR * 0.56f, 1.8f * s, 0xFFB07A8A);
         }
         // Bigodes.
-        d.line(headX + facing * headR * 0.7f, headY + headR * 0.3f,
-                headX + facing * headR * 1.5f, headY + headR * 0.18f, 1.6f * s, 0xFFB9C0CC);
-        d.line(headX + facing * headR * 0.7f, headY + headR * 0.42f,
-                headX + facing * headR * 1.5f, headY + headR * 0.5f, 1.6f * s, 0xFFB9C0CC);
+        for (int i = 0; i < 3; i++) {
+            float wy = headY + headR * (0.24f + i * 0.13f);
+            d.line(headX + facing * headR * 0.66f, wy,
+                    headX + facing * headR * 1.55f, wy + (i - 1) * 3.5f * s, 1.5f * s, 0xFFC9CFDA);
+        }
     }
 
     private static void drawDog(Draw d, float cx, float groundY, int dir, float time, boolean stomped) {
-        float bodyW = 52f, bodyH = stomped ? 16f : 30f;
-        float bodyY = groundY - bodyH - 12f;
-        float trot = stomped ? 0f : (float) Math.sin(time * 14f + cx * 0.1f) * 7f;
-        // Cauda a abanar.
-        d.line(cx - dir * bodyW * 0.48f, bodyY + 6f, cx - dir * (bodyW * 0.48f + 16f),
-                bodyY - 12f + trot, 6f, 0xFFB07A45);
-        // Pernas.
-        d.line(cx - 16, bodyY + bodyH - 2, cx - 16 + trot, groundY, 8f, 0xFFB07A45);
-        d.line(cx + 16, bodyY + bodyH - 2, cx + 16 - trot, groundY, 8f, 0xFFB07A45);
-        // Corpo e cabeça.
-        d.oval(cx - bodyW / 2f, bodyY, bodyW, bodyH, 0xFFC98A54);
-        float headX = cx + dir * (bodyW / 2f - 2f);
-        float headY = bodyY + 4f;
-        d.circle(headX, headY, 16f, 0xFFC98A54);
-        d.oval(headX + dir * 8f - 11f, headY + 2f, 22f, 14f, 0xFFE0B183); // focinho
-        d.circle(headX + dir * 17f, headY + 6f, 4f, 0xFF1A1A2E);          // nariz
-        d.oval(headX - 12f, headY - 18f, 13f, 22f, 0xFF8A5A33);           // orelha caída
+        float bodyW = 54f, bodyH = stomped ? 16f : 31f;
+        float trotPhase = time * 14f + cx * 0.08f;
+        float bob = stomped ? 0f : (float) Math.abs(Math.sin(trotPhase)) * 3f;
+        float bodyY = groundY - bodyH - 12f - bob;
+        int coat = 0xFFC98A54, coatDark = 0xFFA96F3E, cream = 0xFFE8C39A;
+        // Sombra.
+        d.oval(cx - 28f, groundY + 2f, 56f, 10f, 0x33000000);
+        // Cauda a abanar depressa.
+        float wag = stomped ? 0f : (float) Math.sin(time * 18f + cx) * 7f;
+        d.line(cx - dir * bodyW * 0.46f, bodyY + 7f, cx - dir * (bodyW * 0.46f + 17f),
+                bodyY - 13f + wag, 7f, coatDark);
+        d.circle(cx - dir * (bodyW * 0.46f + 17f), bodyY - 13f + wag, 4.5f, cream);
+        // Pernas a trotar (pares alternados).
+        float trot = stomped ? 0f : (float) Math.sin(trotPhase) * 8f;
+        d.line(cx - 16f, bodyY + bodyH - 3f, cx - 16f + trot, groundY, 8f, coatDark);
+        d.line(cx + 16f, bodyY + bodyH - 3f, cx + 16f - trot, groundY, 8f, coatDark);
+        d.line(cx - 18f, bodyY + bodyH - 3f, cx - 18f - trot, groundY, 8.5f, coat);
+        d.line(cx + 18f, bodyY + bodyH - 3f, cx + 18f + trot, groundY, 8.5f, coat);
+        // Corpo com mancha de sela e barriga clara.
+        d.oval(cx - bodyW / 2f, bodyY, bodyW, bodyH, coat);
+        d.oval(cx - bodyW * 0.36f, bodyY - 2f, bodyW * 0.62f, bodyH * 0.52f, coatDark);
+        d.oval(cx - bodyW * 0.34f, bodyY + bodyH * 0.55f, bodyW * 0.68f, bodyH * 0.42f, cream);
+        // Coleira com medalha.
+        float neckX = cx + dir * (bodyW / 2f - 8f);
+        d.line(neckX, bodyY + 2f, neckX + dir * 3f, bodyY + bodyH * 0.72f, 6f, 0xFFC94F4F);
+        d.circle(neckX + dir * 4f, bodyY + bodyH * 0.78f, 4f, 0xFFFFC93C);
+        // Cabeça.
+        float headX = cx + dir * (bodyW / 2f - 1f);
+        float headY = bodyY + 3f;
+        d.circle(headX, headY, 16.5f, coat);
+        d.oval(headX - 9f, headY - 15f, 17f, 10f, coatDark); // mancha na testa
+        d.oval(headX + dir * 9f - 12f, headY + 1f, 24f, 15f, cream); // focinho
+        d.circle(headX + dir * 19f, headY + 5f, 4.4f, 0xFF1A1A2E);   // nariz
+        d.circle(headX + dir * 17.5f, headY + 3.5f, 1.5f, 0xFFFFFFFF);
+        // Orelha caída a saltar com o trote.
+        float earBounce = stomped ? 0f : (float) Math.sin(trotPhase + 0.8f) * 3.5f;
+        d.oval(headX - 13f, headY - 19f + earBounce, 14f, 24f, 0xFF8A5A33);
+        d.oval(headX - 10f, headY - 15f + earBounce, 8f, 17f, 0xFFA96F3E);
         if (stomped) {
-            d.text("✦ ✦", cx, bodyY - 16f, 18f, 0xFFFFC93C, true, 1);
-            d.line(headX + dir * 2f, headY - 6f, headX + dir * 10f, headY + 2f, 3f, 0xFF1A1A2E);
-            d.line(headX + dir * 10f, headY - 6f, headX + dir * 2f, headY + 2f, 3f, 0xFF1A1A2E);
+            // Estrelas tontas a girar por cima.
+            for (int i = 0; i < 3; i++) {
+                double a = time * 5f + i * Math.PI * 2.0 / 3.0;
+                float sx = cx + (float) Math.cos(a) * 24f;
+                float sy = bodyY - 20f + (float) Math.sin(a) * 7f;
+                d.text("✦", sx, sy, 17f, 0xFFFFC93C, true, 1);
+            }
+            d.line(headX + dir * 1f, headY - 7f, headX + dir * 10f, headY + 1f, 3f, 0xFF1A1A2E);
+            d.line(headX + dir * 10f, headY - 7f, headX + dir * 1f, headY + 1f, 3f, 0xFF1A1A2E);
+            d.oval(headX + dir * 12f - 5f, headY + 11f, 11f, 8f, 0xFFFF8FA3); // língua de fora, tonto
         } else {
-            d.circle(headX + dir * 5f, headY - 4f, 3.4f, 0xFF1A1A2E);
-            // Língua de fora.
-            d.roundRect(headX + dir * 12f - 4f, headY + 12f, 9f, 13f, 4f, 0xFFFF8FA3);
+            // Olho zangado com sobrancelha.
+            d.circle(headX + dir * 5f, headY - 4f, 3.6f, 0xFF1A1A2E);
+            d.circle(headX + dir * 3.8f, headY - 5.4f, 1.2f, 0xFFFFFFFF);
+            d.line(headX + dir * 0f, headY - 12f, headX + dir * 11f, headY - 8f, 3.4f, 0xFF6B4226);
+            // Língua a arfar.
+            float pant = 12f + (float) Math.sin(time * 16f + cx) * 2.5f;
+            d.roundRect(headX + dir * 13f - 4.5f, headY + 11f, 9.5f, pant, 4.5f, 0xFFFF8FA3);
+            d.line(headX + dir * 13f, headY + 13f, headX + dir * 13f, headY + 11f + pant - 3f, 1.8f, 0xFFE56B84);
         }
     }
 
     // ---------------- HUD e ecrãs ----------------
 
     private static void drawHud(Game g, Draw d) {
-        d.roundRect(14, 12, 300, 44, 22f, 0xAA1A1A2E);
-        d.text("♥".repeat(Math.max(0, g.lives)), 30, 43, 24f, 0xFFFF6B9D, true, 0);
-        drawFish(d, 150, 34);
-        d.text(g.fishCaught + "/" + g.level.fish.size(), 178, 43, 20f, 0xFFFFFFFF, true, 0);
-        d.text(String.valueOf(g.score), 300, 43, 20f, 0xFFFFC93C, true, 2);
+        // Pílula esquerda: vidas, peixes e pontos.
+        d.roundRect(14, 14, 304, 46, 23f, 0x33000000);
+        d.roundRect(14, 12, 304, 46, 23f, 0xB31A1A2E);
+        d.roundRect(20, 15, 292, 16, 8f, 0x22FFFFFF);
+        int hearts = Math.max(3, g.lives);
+        for (int i = 0; i < hearts; i++) {
+            boolean full = i < g.lives;
+            float pulse = full && g.lives == 1 ? 1f + (float) Math.sin(g.time * 7f) * 0.18f : 1f;
+            d.text("♥", 42 + i * 27, 45, 25f * pulse, full ? 0xFFFF6B9D : 0x55FFFFFF, true, 1);
+        }
+        drawFish(d, 152, 35, g.time * 0.7f);
+        d.text(g.fishCaught + "/" + g.level.fish.size(), 182, 44, 20f, 0xFFFFFFFF, true, 0);
+        d.text(String.valueOf(g.score), 302, 44, 20f, 0xFFFFC93C, true, 2);
+        // Pílula direita: nível.
         String label = "Nível " + (g.level.index + 1) + " · " + g.level.name;
-        d.roundRect(Draw.WIDTH - 314, 12, 300, 44, 22f, 0xAA1A1A2E);
-        d.text(label, Draw.WIDTH - 164, 43, 18f, 0xFFFFFFFF, true, 1);
+        d.roundRect(Draw.WIDTH - 318, 14, 304, 46, 23f, 0x33000000);
+        d.roundRect(Draw.WIDTH - 318, 12, 304, 46, 23f, 0xB31A1A2E);
+        d.roundRect(Draw.WIDTH - 312, 15, 292, 16, 8f, 0x22FFFFFF);
+        d.text(label, Draw.WIDTH - 166, 44, 18f, 0xFFFFFFFF, true, 1);
+        // Barra de progresso até à casinha, ao centro.
+        float prog = Math.max(0f, Math.min(1f, g.catX / Math.max(1f, g.level.goalX)));
+        float bw = 220f, bx = Draw.WIDTH / 2f - bw / 2f;
+        d.roundRect(bx - 4f, 18f, bw + 8f, 20f, 10f, 0x881A1A2E);
+        d.roundRect(bx, 22f, bw, 12f, 6f, 0x55FFFFFF);
+        if (prog > 0.01f) d.roundRect(bx, 22f, Math.max(12f, bw * prog), 12f, 6f, 0xFF57A639);
+        d.text("⌂", bx + bw + 18f, 36f, 20f, 0xFFFFFFFF, true, 1);
+        drawCat(d, bx + bw * prog, 40f, 0.32f, 1, g.runPhase, false, false, g.time, Math.abs(g.velX) > 30f);
     }
 
-    private static void panel(Draw d, String title, String[] lines, String footer) {
+    private static void panel(Draw d, Game g, String title, String[] lines, String footer) {
         d.rect(0, 0, Draw.WIDTH, Draw.HEIGHT, 0x99000000);
-        d.roundRect(240, 120, 480, 300, 24f, 0xFF1E1E33);
-        d.text(title, Draw.WIDTH / 2f, 186f, 34f, 0xFFFFFFFF, true, 1);
-        float y = 232f;
+        d.roundRect(244, 126, 480, 300, 26f, 0x55000000);
+        d.verticalGradient(240, 120, 480, 300, 0xFF262645, 0xFF17172B);
+        d.roundRect(240, 120, 480, 300, 26f, 0x00000000);
+        d.line(258, 122, 702, 122, 3f, 0x44FFFFFF);
+        // Yang a espreitar no topo do painel.
+        drawCat(d, Draw.WIDTH / 2f, 138f, 0.85f, 1, 0f, false, true, g.time, false);
+        d.text(title, Draw.WIDTH / 2f, 196f, 32f, 0xFFFFFFFF, true, 1);
+        float y = 238f;
         for (String line : lines) {
-            d.text(line, Draw.WIDTH / 2f, y, 20f, 0xFFE8E8F2, false, 1);
-            y += 34f;
+            int size = line.contains("★") ? 34 : 20;
+            d.text(line, Draw.WIDTH / 2f, y, size, line.contains("★") ? 0xFFFFC93C : 0xFFE8E8F2,
+                    line.contains("★"), 1);
+            y += line.contains("★") ? 42f : 34f;
         }
-        d.roundRect(380, 356, 200, 48, 24f, 0xFFFFFFFF);
+        float pulse = 1f + (float) Math.sin(g.time * 3.5f) * 0.02f;
+        float bw = 220f * pulse, bh = 48f * pulse;
+        d.roundRect(Draw.WIDTH / 2f - bw / 2f + 3f, 356f + 5f, bw, bh, bh / 2f, 0x44000000);
+        d.roundRect(Draw.WIDTH / 2f - bw / 2f, 356f, bw, bh, bh / 2f, 0xFFFFFFFF);
         d.text(footer, Draw.WIDTH / 2f, 388f, 21f, 0xFF1A1A2E, true, 1);
     }
 
     private static void drawPause(Game g, Draw d) {
-        panel(d, "Pausa", new String[]{
+        panel(d, g, "Pausa", new String[]{
             "A Yang está a descansar um bocadinho.",
             "Nível " + (g.level.index + 1) + " · " + g.level.name,
         }, "Continuar");
@@ -408,7 +1050,14 @@ public class Renderer {
         if (g.level.index == 9 || g.level.index == 19) {
             unlock = "Bloco seguinte desbloqueado!";
         }
-        panel(d, "A Yang chegou à casinha!", new String[]{
+        // Confetes a cair atrás do painel.
+        for (int i = 0; i < 40; i++) {
+            float x = wrap(hash(i * 31) * 1000f + (float) Math.sin(g.time * 2f + i) * 16f, Draw.WIDTH);
+            float y = wrap(hash(i * 47) * 580f + g.time * (44f + hash(i * 7) * 40f), 580f) - 20f;
+            int[] cols = {0xFFFF6B9D, 0xFFFFC93C, 0xFF6BB8FF, 0xFF7DFFB2};
+            d.rect(x, y, 8f, 4f + (float) Math.abs(Math.sin(g.time * 5f + i)) * 6f, cols[i % 4]);
+        }
+        panel(d, g, "A Yang chegou à casinha!", new String[]{
             "★".repeat(g.lastStars) + "☆".repeat(3 - g.lastStars),
             "Peixes: " + g.fishCaught + "/" + g.level.fish.size()
                     + " · Pontos: " + g.score,
@@ -417,14 +1066,15 @@ public class Renderer {
     }
 
     private static void drawGameOver(Game g, Draw d) {
-        panel(d, "A Yang ficou sem vidas…", new String[]{
+        panel(d, g, "A Yang ficou sem vidas…", new String[]{
             "…mas as gatas têm sete!",
             "Peixes apanhados: " + g.fishCaught,
         }, "Tentar outra vez");
     }
 
     private static void drawVictory(Game g, Draw d) {
-        panel(d, "Yang Zen completo!", new String[]{
+        panel(d, g, "Yang Zen completo!", new String[]{
+            "★★★",
             "A Yang terminou os 30 níveis e chegou a casa.",
             "Estrelas: " + g.progress.totalStars() + "/90"
                     + " · Peixes: " + g.progress.totalBestFish(),
