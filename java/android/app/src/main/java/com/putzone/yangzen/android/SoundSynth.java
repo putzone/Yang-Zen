@@ -41,6 +41,11 @@ public class SoundSynth {
                 case WIN -> { tone(660, 660, 0.14, volume, 0); tone(880, 880, 0.14, volume, 0); tone(1100, 1320, 0.3, volume, 0); }
                 case GAME_OVER -> tone(520, 240, 0.7, volume, 8);
                 case SELECT -> tone(540, 640, 0.06, volume * 0.6f, 0);
+                case STEP -> noise(0.05, volume * 0.18f);
+                case LAND -> noise(0.12, volume * 0.45f);
+                case SKID -> noise(0.16, volume * 0.3f);
+                case BARK -> { tone(320, 180, 0.09, volume * 0.8f, 30); tone(340, 190, 0.09, volume * 0.7f, 30); }
+                case JUMP -> tone(420, 760, 0.12, volume * 0.35f, 0);
             }
         });
     }

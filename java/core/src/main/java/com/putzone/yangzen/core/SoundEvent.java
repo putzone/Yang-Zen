@@ -23,5 +23,10 @@ public enum SoundEvent {
     DENIED,       // tentar abrir nível bloqueado
     WIN,          // fim de nível
     GAME_OVER,
-    SELECT        // mexer no menu
+    SELECT,       // mexer no menu
+    STEP,         // passinhos ao correr
+    LAND,         // aterrar de um salto alto
+    SKID,         // derrapar ao mudar de direção
+    BARK,         // latido do cão que se aproxima
+    JUMP          // impulso do salto
 }

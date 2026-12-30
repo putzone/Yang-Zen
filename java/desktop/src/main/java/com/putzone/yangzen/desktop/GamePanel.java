@@ -33,6 +33,7 @@ public class GamePanel extends JPanel {
     private final Input input = new Input();
     private final SoundSynth sound = new SoundSynth();
     private final MusicPlayer music = new MusicPlayer();
+    private final MusicPlayer ambience = new MusicPlayer(true);
     private boolean fullscreen = false;
     private long lastNanos = System.nanoTime();
 
@@ -49,7 +50,19 @@ public class GamePanel extends JPanel {
         addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
                 float[] v = toVirtual(e.getX(), e.getY());
-                if (v != null) game.onTap(v[0], v[1]);
+                if (v == null) return;
+                if (!game.onPointerDown(v[0], v[1]) && !game.settingsOpen) {
+                    game.onTap(v[0], v[1]);
+                } else if (game.settingsOpen && game.state == Game.State.PLAYING) {
+                    game.state = Game.State.PAUSED;
+                }
+            }
+            @Override public void mouseReleased(MouseEvent e) { game.onPointerUp(); }
+        });
+        addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
+            @Override public void mouseDragged(MouseEvent e) {
+                float[] v = toVirtual(e.getX(), e.getY());
+                if (v != null) game.onPointerMove(v[0], v[1]);
             }
         });
     }
@@ -63,6 +76,7 @@ public class GamePanel extends JPanel {
             game.update(dt, input);
             drainSounds();
             music.update(game.musicTrack(), game.musicVolume());
+            ambience.update(game.ambienceTrack(), game.ambienceVolume());
             repaint();
         });
         timer.start();

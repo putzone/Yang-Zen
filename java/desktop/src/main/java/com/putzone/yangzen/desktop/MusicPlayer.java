@@ -1,5 +1,6 @@
 package com.putzone.yangzen.desktop;
 
+import com.putzone.yangzen.core.Ambience;
 import com.putzone.yangzen.core.Music;
 
 import javax.sound.sampled.AudioFormat;
@@ -13,6 +14,9 @@ import javax.sound.sampled.FloatControl;
  * Volume 0 (tecla M) pausa sem perder a posição.
  */
 public class MusicPlayer {
+    private final boolean ambience;
+    public MusicPlayer() { this(false); }
+    public MusicPlayer(boolean ambience) { this.ambience = ambience; }
     private Clip clip;
     private int currentId = Integer.MIN_VALUE;
     private float currentVolume = -1f;
@@ -44,7 +48,7 @@ public class MusicPlayer {
 
     private void startTrack(int trackId) throws Exception {
         stopClip();
-        short[] pcm = Music.renderLoop(trackId);
+        short[] pcm = ambience ? Ambience.renderLoop(trackId) : Music.renderLoop(trackId);
         byte[] bytes = new byte[pcm.length * 2];
         for (int i = 0; i < pcm.length; i++) {
             bytes[i * 2] = (byte) (pcm[i] & 0xFF);

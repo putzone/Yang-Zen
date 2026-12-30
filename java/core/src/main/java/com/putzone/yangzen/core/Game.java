@@ -34,6 +34,12 @@ public class Game {
     public final List<SoundEvent> soundEvents = new ArrayList<>();
     /** Combo de peixes, para o som subir de tom. */
     public int fishCombo = 0;
+    private float fishComboTimer = 0f;
+    private float stepTimer = 0f;
+    private float prevVelX = 0f;
+    /** Painel de volume aberto (sliders música/sons, como no Space). */
+    public boolean settingsOpen = false;
+    private int draggingSlider = -1; // 0 música, 1 sons
 
     // Menu
     public int menuBlock = 0;      // bloco visível: 0, 1 ou 2
@@ -227,21 +233,80 @@ public class Game {
         return progress.musicVolume * duck;
     }
 
+    /** Ambiente da natureza: segue a faixa e o volume da música. */
+    public int ambienceTrack() { return musicTrack(); }
+    public float ambienceVolume() { return musicVolume() * 0.8f; }
+
+    public void adjustVolume(int which, float delta) {
+        if (which == 0) progress.musicVolume = clamp01(progress.musicVolume + delta);
+        else progress.soundVolume = clamp01(progress.soundVolume + delta);
+        if (listener != null) listener.onProgressChanged();
+    }
+
+    private static float clamp01(float v) { return Math.max(0f, Math.min(1f, v)); }
+
+    /** Arrastar sliders de volume (rato ou dedo), coordenadas virtuais. */
+    public boolean onPointerDown(float x, float y) {
+        if (inside(x, y, Renderer.SOUND_BTN_RECT)) {
+            settingsOpen = !settingsOpen;
+            soundEvents.add(SoundEvent.SELECT);
+            return true;
+        }
+        if (!settingsOpen) return false;
+        if (inside(x, y, Renderer.MUTE_RECT)) {
+            progress.muted = !progress.muted;
+            if (listener != null) listener.onProgressChanged();
+            return true;
+        }
+        if (inside(x, y, Renderer.MUSIC_SLIDER_RECT)) { draggingSlider = 0; dragTo(x); return true; }
+        if (inside(x, y, Renderer.SOUND_SLIDER_RECT)) { draggingSlider = 1; dragTo(x); return true; }
+        if (inside(x, y, Renderer.SETTINGS_CLOSE_RECT)) { settingsOpen = false; return true; }
+        return inside(x, y, Renderer.SETTINGS_PANEL_RECT); // consome toques no painel
+    }
+
+    public boolean onPointerMove(float x, float y) {
+        if (draggingSlider < 0) return false;
+        dragTo(x);
+        return true;
+    }
+
+    public void onPointerUp() { draggingSlider = -1; }
+
+    private void dragTo(float x) {
+        float[] r = draggingSlider == 0 ? Renderer.MUSIC_SLIDER_RECT : Renderer.SOUND_SLIDER_RECT;
+        float v = clamp01((x - r[0]) / r[2]);
+        if (draggingSlider == 0) progress.musicVolume = v; else progress.soundVolume = v;
+        progress.muted = false;
+        if (listener != null) listener.onProgressChanged();
+    }
+
     // ---------------- Atualização ----------------
 
     public void update(float dt, Input input) {
         if (dt > 0.05f) dt = 0.05f; // ecrãs lentos não partem a física
+        // Passos fixos (máx. 1/120 s): física igual a 60 ou 120 Hz.
+        int steps = Math.max(1, (int) Math.ceil(dt / (1f / 120f)));
+        float sub = dt / steps;
+        for (int i = 0; i < steps; i++) updateStep(sub, input);
+    }
+
+    private void updateStep(float dt, Input input) {
         time += dt;
         if (toastTimer > 0) toastTimer -= dt;
         if (shakeTimer > 0) shakeTimer -= dt;
         if (speechTimer > 0) speechTimer -= dt;
+        if (fishComboTimer > 0) { fishComboTimer -= dt; if (fishComboTimer <= 0) fishCombo = 0; }
 
         switch (state) {
             case MENU -> updateMenu(input);
             case PLAYING -> updatePlaying(dt, input);
             case PAUSED -> {
-                if (input.pausePressed || input.confirmPressed) state = State.PLAYING;
-                if (input.backPressed) state = State.MENU;
+                if (settingsOpen) {
+                    if (input.pausePressed || input.backPressed) settingsOpen = false;
+                } else {
+                    if (input.pausePressed || input.confirmPressed) state = State.PLAYING;
+                    if (input.backPressed) state = State.MENU;
+                }
             }
             case LEVEL_COMPLETE -> {
                 if (input.confirmPressed) {
@@ -266,6 +331,15 @@ public class Game {
     }
 
     private void updateMenu(Input input) {
+        if (settingsOpen) {
+            if (input.backPressed || input.pausePressed) settingsOpen = false;
+            if (input.left) adjustVolume(0, -0.05f);
+            if (input.right) adjustVolume(0, 0.05f);
+            if (input.down) adjustVolume(1, -0.05f);
+            if (input.confirmPressed) adjustVolume(1, 0.05f);
+            input.left = input.right = input.down = false;
+            return;
+        }
         if (input.left) { menuMove(-1); input.left = false; }
         if (input.right) { menuMove(1); input.right = false; }
         if (input.confirmPressed) startLevel(menuSelected);
@@ -297,7 +371,16 @@ public class Game {
         float accel = onGround ? 2600f : 1700f;
         if (velX < targetVx) velX = Math.min(targetVx, velX + accel * dt);
         if (velX > targetVx) velX = Math.max(targetVx, velX - accel * dt);
-        if (onGround && Math.abs(velX) > 20f) runPhase += dt * Math.abs(velX) * 0.045f;
+        if (onGround && Math.abs(velX) > 20f) {
+            runPhase += dt * Math.abs(velX) * 0.045f;
+            stepTimer -= dt * Math.abs(velX);
+            if (stepTimer <= 0) { stepTimer = 95f; soundEvents.add(SoundEvent.STEP); }
+        }
+        if (onGround && Math.abs(prevVelX) > 180f && Math.signum(velX) != Math.signum(prevVelX)
+                && Math.abs(velX) > 40f) {
+            soundEvents.add(SoundEvent.SKID);
+        }
+        prevVelX = velX;
 
         // Salto: memória do botão + coyote time.
         if (input.jumpPressed) jumpBufferTimer = JUMP_BUFFER;
@@ -313,6 +396,7 @@ public class Game {
             jumpBufferTimer = 0f;
             jumpCutDone = false;
             squash = 0.35f;
+            soundEvents.add(SoundEvent.JUMP);
         }
         // Salto variável: largar o botão a subir corta a subida.
         if (!input.jumpHeld && velY < -260f && !jumpCutDone) {
@@ -344,7 +428,11 @@ public class Game {
             if (velY >= 0 && oldBottom <= top + 14f && catY + catH >= top) {
                 if (dropThrough && !p.ground) continue;
                 catY = top - catH;
-                if (!wasGround && velY > 420f) squash = -0.3f;
+                if (!wasGround && velY > 420f) {
+                    squash = -0.3f;
+                    soundEvents.add(SoundEvent.LAND);
+                    if (velY > 780f) say("Miau!");
+                }
                 velY = 0f;
                 onGround = true;
                 standingOn = p;
@@ -388,6 +476,7 @@ public class Game {
             // A Yang bufa quando um cão se aproxima.
             if (!dog.hissed && Math.abs(dog.x - catX) < 150f && Math.abs(catY + catH - dog.y) < 60f) {
                 dog.hissed = true;
+                soundEvents.add(SoundEvent.BARK);
                 soundEvents.add(SoundEvent.MEOW_HISS);
                 say("Fssst!");
             }
@@ -404,6 +493,7 @@ public class Game {
                 fish.taken = true;
                 fishCaught++;
                 fishCombo++;
+                fishComboTimer = 4f;
                 progress.fishLifetime++;
                 score += 50 + fishCombo * 10;
                 soundEvents.add(SoundEvent.FISH);
@@ -516,6 +606,8 @@ public class Game {
 
     /** Toque/clique simples. Devolve true se consumiu (menu, pausas, etc.). */
     public boolean onTap(float x, float y) {
+        if (onPointerDown(x, y)) { onPointerUp(); return true; }
+        if (settingsOpen) return true;
         switch (state) {
             case MENU -> {
                 // Tiles do bloco visível.
@@ -538,7 +630,7 @@ public class Game {
                 if (inside(x, y, Renderer.PLAY_RECT)) { startLevel(menuSelected); return true; }
                 return false;
             }
-            case PAUSED -> { state = State.PLAYING; return true; }
+            case PAUSED -> { if (!settingsOpen) state = State.PLAYING; return true; }
             case LEVEL_COMPLETE -> {
                 int next = level.index + 1;
                 if (next < Progress.TOTAL_LEVELS) startLevel(next);

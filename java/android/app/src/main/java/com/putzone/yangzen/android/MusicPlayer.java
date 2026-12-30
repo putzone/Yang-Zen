@@ -5,6 +5,7 @@ import android.media.AudioFormat;
 import android.media.AudioTrack;
 
 import com.putzone.yangzen.core.Music;
+import com.putzone.yangzen.core.Ambience;
 
 /**
  * Música de fundo no Android: toca em loop o PCM sintetizado pelo
@@ -15,6 +16,9 @@ import com.putzone.yangzen.core.Music;
  * Volume 0 (mute) pausa a reprodução sem perder a posição.
  */
 public class MusicPlayer {
+    private final boolean ambience;
+    public MusicPlayer() { this(false); }
+    public MusicPlayer(boolean ambience) { this.ambience = ambience; }
     private AudioTrack track;
     private int currentId = Integer.MIN_VALUE;
     private float currentVolume = -1f;
@@ -46,7 +50,7 @@ public class MusicPlayer {
 
     private void startTrack(int trackId) {
         stopTrack();
-        short[] pcm = Music.renderLoop(trackId);
+        short[] pcm = ambience ? Ambience.renderLoop(trackId) : Music.renderLoop(trackId);
         track = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)

@@ -25,6 +25,13 @@ public class Renderer {
     public static final float[] PLAY_RECT = {380, 428, 200, 52};
     public static final float[] BLOCK_PREV_RECT = {24, 196, 44, 64};
     public static final float[] BLOCK_NEXT_RECT = {892, 196, 44, 64};
+    // Painel de volume (sliders deslizáveis, como no Space).
+    public static final float[] SOUND_BTN_RECT = {896, 66, 52, 52};
+    public static final float[] SETTINGS_PANEL_RECT = {280, 150, 400, 250};
+    public static final float[] MUSIC_SLIDER_RECT = {330, 232, 300, 34};
+    public static final float[] SOUND_SLIDER_RECT = {330, 302, 300, 34};
+    public static final float[] MUTE_RECT = {330, 348, 150, 38};
+    public static final float[] SETTINGS_CLOSE_RECT = {496, 348, 134, 38};
 
     /** Retângulo do tile i (0..9) no menu. */
     public static float[] tileRect(int i, boolean selected) {
@@ -49,6 +56,8 @@ public class Renderer {
                 if (g.state == Game.State.VICTORY) drawVictory(g, d);
             }
         }
+        drawSoundButton(g, d);
+        if (g.settingsOpen) drawSettings(g, d);
         if (g.toastTimer > 0 && !g.toast.isEmpty()) {
             float w = 420f;
             float pop = Math.min(1f, g.toastTimer * 4f);
@@ -191,7 +200,7 @@ public class Renderer {
         d.roundRect(bx, by, bw, bh, bh / 2f, 0xFFFFFFFF);
         d.roundRect(bx + 8f, by + 5f, bw - 16f, bh * 0.38f, bh * 0.19f, 0xFFF2F2F7);
         d.text("▶  Jogar", Draw.WIDTH / 2f, PLAY_RECT[1] + 35f, 24f, 0xFF1A1A2E, true, 1);
-        d.text("Setas escolhem · Enter joga · M silencia", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
+        d.text("Setas escolhem · Enter joga · ♪ volume", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
         drawForeground(d, theme, themeIndex, 0f, g.time);
     }
 
@@ -1079,5 +1088,44 @@ public class Renderer {
             "Estrelas: " + g.progress.totalStars() + "/90"
                     + " · Peixes: " + g.progress.totalBestFish(),
         }, "Voltar ao menu");
+    }
+
+    // ---------------- Painel de volume ----------------
+
+    private static void drawSoundButton(Game g, Draw d) {
+        float[] r = SOUND_BTN_RECT;
+        d.circle(r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] / 2f, 0xB31A1A2E);
+        d.text(g.progress.muted ? "✕" : "♪", r[0] + r[2] / 2f, r[1] + 36f, 26f,
+                g.progress.muted ? 0xFFFF6B9D : 0xFFFFFFFF, true, 1);
+    }
+
+    private static void drawSettings(Game g, Draw d) {
+        d.rect(0, 0, Draw.WIDTH, Draw.HEIGHT, 0x88000000);
+        float[] p = SETTINGS_PANEL_RECT;
+        d.verticalGradient(p[0], p[1], p[2], p[3], 0xFF262645, 0xFF17172B);
+        d.roundRect(p[0], p[1], p[2], p[3], 24f, 0x00000000);
+        d.line(p[0] + 20, p[1] + 3, p[0] + p[2] - 20, p[1] + 3, 3f, 0x44FFFFFF);
+        d.text("Volume", Draw.WIDTH / 2f, p[1] + 44f, 28f, 0xFFFFFFFF, true, 1);
+        drawSlider(d, "Música", MUSIC_SLIDER_RECT, g.progress.musicVolume, g.progress.muted);
+        drawSlider(d, "Sons", SOUND_SLIDER_RECT, g.progress.soundVolume, g.progress.muted);
+        float[] m = MUTE_RECT, c = SETTINGS_CLOSE_RECT;
+        d.roundRect(m[0], m[1], m[2], m[3], m[3] / 2f, g.progress.muted ? 0xFFFF6B9D : 0x33FFFFFF);
+        d.text(g.progress.muted ? "Silenciado" : "Silenciar tudo", m[0] + m[2] / 2f, m[1] + 26f,
+                17f, 0xFFFFFFFF, true, 1);
+        d.roundRect(c[0], c[1], c[2], c[3], c[3] / 2f, 0xFFFFFFFF);
+        d.text("Fechar", c[0] + c[2] / 2f, c[1] + 26f, 17f, 0xFF1A1A2E, true, 1);
+    }
+
+    private static void drawSlider(Draw d, String label, float[] r, float value, boolean muted) {
+        d.text(label, r[0], r[1] - 8f, 18f, 0xFFE8E8F2, true, 0);
+        d.text(Math.round(value * 100) + "%", r[0] + r[2], r[1] - 8f, 18f, 0xFFFFC93C, true, 2);
+        float cy = r[1] + r[3] / 2f;
+        d.roundRect(r[0], cy - 6f, r[2], 12f, 6f, 0x44FFFFFF);
+        int fill = muted ? 0xFF8A8FA3 : 0xFF57A639;
+        if (value > 0.01f) d.roundRect(r[0], cy - 6f, Math.max(12f, r[2] * value), 12f, 6f, fill);
+        float kx = r[0] + r[2] * value;
+        d.circle(kx, cy, 17f, 0x33000000);
+        d.circle(kx, cy - 2f, 16f, 0xFFFFFFFF);
+        d.circle(kx, cy - 2f, 7f, fill);
     }
 }

@@ -24,6 +24,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
     private final Input input = new Input();
     private final SoundSynth sound = new SoundSynth();
     private final MusicPlayer music = new MusicPlayer();
+    private final MusicPlayer ambience = new MusicPlayer(true);
     private final Paint buttonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Thread thread;
     private volatile boolean running = false;
@@ -53,6 +54,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
         running = false;
         music.stop();
+        ambience.stop();
         try {
             if (thread != null) thread.join(500);
         } catch (InterruptedException ignored) {
@@ -70,6 +72,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
                 game.update(dt, input);
                 drainSounds();
                 music.update(game.musicTrack(), game.musicVolume());
+                ambience.update(game.ambienceTrack(), game.ambienceVolume());
             }
             Canvas canvas = getHolder().lockCanvas();
             if (canvas != null) {
@@ -144,7 +147,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
             float vx = (event.getX(i) - offsetX) / scale;
             float vy = (event.getY(i) - offsetY) / scale;
             synchronized (game) {
-                if (game.state != Game.State.PLAYING) {
+                if (game.settingsOpen || game.onPointerDown(vx, vy)) {
+                    if (game.settingsOpen && game.state == Game.State.PLAYING) {
+                        game.state = Game.State.PAUSED;
+                    }
+                } else if (game.state != Game.State.PLAYING) {
                     game.onTap(vx, vy);
                 } else if (inside(vx, vy, BTN_PAUSE)) {
                     input.pausePressed = true;
@@ -152,6 +159,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
                     input.jumpPressed = true;
                 }
             }
+        }
+
+        if (action == MotionEvent.ACTION_MOVE && game.settingsOpen) {
+            float vx = (event.getX(0) - offsetX) / scale;
+            float vy = (event.getY(0) - offsetY) / scale;
+            synchronized (game) { game.onPointerMove(vx, vy); }
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            synchronized (game) { game.onPointerUp(); }
         }
 
         // Botões segurados: vale para todos os dedos pousados, por isso
