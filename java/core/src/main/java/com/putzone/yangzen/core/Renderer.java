@@ -45,6 +45,12 @@ public class Renderer {
     public static final float[] CONFIRM_RESET_RECT = {330, 326, 145, 42};
     public static final float[] CANCEL_RESET_RECT = {485, 326, 145, 42};
     public static final float[] FULL_SETTINGS_CLOSE_RECT = {405, 430, 150, 42};
+    // Modo foto: botão no menu, botão na pausa e barra de ações da foto.
+    public static final float[] PHOTO_BTN_RECT = {768, 66, 52, 52};
+    public static final float[] PHOTO_PAUSE_RECT = {360, 448, 240, 46};
+    public static final float[] PHOTO_SAVE_RECT = {212, 478, 168, 48};
+    public static final float[] PHOTO_SHARE_RECT = {396, 478, 168, 48};
+    public static final float[] PHOTO_EXIT_RECT = {580, 478, 168, 48};
 
     /** Retângulo do tile i (0..9) no menu. */
     public static float[] tileRect(int i, boolean selected) {
@@ -58,6 +64,20 @@ public class Renderer {
     }
 
     public static void draw(Game g, Draw d) {
+        if (g.photoMode) { // cena congelada, sem HUD: só a barra da foto
+            drawLevel(g, d);
+            if (!g.photoCapture) drawPhotoBar(g, d);
+            if (!g.photoCapture && g.toastTimer > 0 && !g.toast.isEmpty()) {
+                float w = 460f;
+                d.roundRect((Draw.WIDTH - w) / 2f, 52f, w, 40f, 20f, 0xDD1A1A2E);
+                d.text(g.toast, Draw.WIDTH / 2f, 78f, 18f, 0xFFFFFFFF, true, 1);
+            }
+            if (!g.photoCapture && g.photoFlashTimer > 0) {
+                int a = (int) (0xCC * Math.min(1f, g.photoFlashTimer / 0.35f));
+                d.rect(0, 0, Draw.WIDTH, Draw.HEIGHT, (a << 24) | 0xFFFFFF);
+            }
+            return;
+        }
         switch (g.state) {
             case MENU -> drawMenu(g, d);
             default -> {
@@ -70,7 +90,7 @@ public class Renderer {
             }
         }
         drawSoundButton(g, d);
-        if (g.state == Game.State.MENU) drawSettingsButton(g, d);
+        if (g.state == Game.State.MENU) { drawSettingsButton(g, d); drawPhotoButton(g, d); }
         if (g.settingsOpen) drawSettings(g, d);
         if (g.toastTimer > 0 && !g.toast.isEmpty()) {
             float w = 420f;
@@ -218,7 +238,7 @@ public class Renderer {
         // Botões Play Games, um de cada lado do Jogar.
         drawMenuButton(d, ACHIEVEMENTS_RECT, "★  Conquistas");
         drawMenuButton(d, LEADERBOARDS_RECT, "♛  Tabelas");
-        d.text("Setas escolhem · Enter joga · ⚙ definições · ♪ volume", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
+        d.text("Setas escolhem · Enter joga · 📷 modo foto · ⚙ definições · ♪ volume", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
     }
 
     private static void drawLock(Draw d, float cx, float cy, float s) {
@@ -425,7 +445,7 @@ public class Renderer {
                     d.triangle(x - w * 0.22f, y - 16f * s, x + w * 0.22f, y - 16f * s, x, y - 30f * s, 0xCCFFFFFF);
                 }
             }
-            case 6 -> { // deserto: cato
+            case 6, 16 -> { // deserto / dunas ao luar: cato
                 d.roundRect(x - 7f * s, groundY - 52f * s, 14f * s, 52f * s, 7f * s, 0xFF2E8B7A);
                 d.roundRect(x - 20f * s, groundY - 40f * s, 10f * s, 22f * s, 5f * s, 0xFF2E8B7A);
                 d.roundRect(x + 11f * s, groundY - 46f * s, 10f * s, 26f * s, 5f * s, 0xFF2E8B7A);
@@ -442,14 +462,90 @@ public class Renderer {
                 d.circle(x, groundY - 70f * s, 6f * s, 0x66FFC93C);
                 d.circle(x, groundY - 70f * s, 3.5f * s, 0xFFFFC93C);
             }
-            default -> { // jardim / floresta / rio: árvore redonda
+            case 12 -> { // lagoa: juncos com nenúfares
+                for (int i = -1; i <= 1; i++) {
+                    float sway = (float) Math.sin(time * 1.6f + seed + i) * 3f;
+                    d.line(x + i * 14f * s, groundY, x + i * 14f * s + sway, groundY - 52f * s, 4f * s, 0xFF3E8B5E);
+                    d.roundRect(x + i * 14f * s + sway - 4f * s, groundY - 66f * s, 8f * s, 18f * s, 4f * s, 0xFF8A5A33);
+                }
+                d.oval(x - 24f * s, groundY - 8f * s, 48f * s, 11f * s, 0xFF4FA88A);
+                d.circle(x + 8f * s, groundY - 12f * s, 6f * s, 0xFFFF9EC4);
+                d.circle(x + 8f * s, groundY - 12f * s, 2.6f * s, 0xFFFFE08A);
+            }
+            case 13 -> { // girassol alto a seguir o sol
+                float sway = (float) Math.sin(time * 1.3f + seed) * 3f;
+                d.line(x, groundY, x + sway, groundY - 62f * s, 5f * s, 0xFF4E7A2E);
+                d.oval(x - 18f * s, groundY - 34f * s, 20f * s, 9f * s, 0xFF5E9E3C);
+                d.oval(x + 2f * s, groundY - 44f * s, 20f * s, 9f * s, 0xFF5E9E3C);
+                for (int i = 0; i < 10; i++) {
+                    double a = i * Math.PI / 5.0;
+                    d.circle(x + sway + (float) Math.cos(a) * 15f * s,
+                            groundY - 70f * s + (float) Math.sin(a) * 15f * s, 7f * s, 0xFFFFC93C);
+                }
+                d.circle(x + sway, groundY - 70f * s, 12f * s, 0xFF6B4226);
+                d.circle(x + sway - 4f * s, groundY - 73f * s, 2f * s, 0xFF8A5A33);
+                d.circle(x + sway + 4f * s, groundY - 67f * s, 2f * s, 0xFF8A5A33);
+            }
+            case 14 -> { // banca de mercado com toldo às riscas
+                float w = 62f * s, h = 40f * s;
+                d.rect(x - w / 2f, groundY - h, w, h, 0xFFA87A52);
+                for (int i = 0; i < 5; i++) {
+                    d.triangle(x - w / 2f - 4f + i * (w + 8f) / 5f, groundY - h,
+                            x - w / 2f - 4f + (i + 1) * (w + 8f) / 5f, groundY - h,
+                            x - w / 2f - 4f + (i + 0.5f) * (w + 8f) / 5f, groundY - h - 18f * s,
+                            i % 2 == 0 ? 0xFFFF6B9D : 0xFFFFFFFF);
+                }
+                int[] fruit = {0xFFFF7B3C, 0xFFE5484D, 0xFFFFC93C, 0xFF7DFFB2};
+                for (int i = 0; i < 4; i++) {
+                    d.circle(x - w * 0.32f + i * w * 0.21f, groundY - h + 14f * s, 6f * s, fruit[(seed + i) & 3]);
+                    d.circle(x - w * 0.32f + i * w * 0.21f, groundY - h + 26f * s, 6f * s, fruit[(seed + i + 2) & 3]);
+                }
+            }
+            case 15 -> { // cascata entre rochas, com espuma
+                d.triangle(x - 34f * s, groundY, x - 6f * s, groundY, x - 20f * s, groundY - 84f * s, 0xFF5E6B62);
+                d.triangle(x + 34f * s, groundY, x + 6f * s, groundY, x + 20f * s, groundY - 84f * s, 0xFF4A5E52);
+                float flow = wrap(time * 90f + seed * 31f, 26f);
+                d.rect(x - 11f * s, groundY - 84f * s, 22f * s, 84f * s, 0xCCBFEFFF);
+                for (int i = 0; i < 4; i++) {
+                    float yy = groundY - 84f * s + wrap(i * 26f + flow, 84f * s);
+                    d.line(x - 7f * s, yy, x - 7f * s, yy + 12f * s, 3f * s, 0xEEFFFFFF);
+                    d.line(x + 6f * s, yy + 6f * s, x + 6f * s, yy + 18f * s, 3f * s, 0xAAFFFFFF);
+                }
+                d.oval(x - 30f * s, groundY - 10f * s, 60f * s, 13f * s, 0xDDFFFFFF);
+                d.oval(x - 18f * s, groundY - 14f * s, 36f * s, 10f * s, 0x99BFEFFF);
+            }
+            case 17 -> { // rocha vulcânica com fenda de lava a pulsar
+                d.triangle(x - 34f * s, groundY, x + 34f * s, groundY, x, groundY - 58f * s, 0xFF3A2A2E);
+                d.triangle(x - 13f * s, groundY - 34f * s, x + 13f * s, groundY - 34f * s,
+                        x, groundY - 58f * s, 0xFF57424A);
+                float pulse = 0.6f + 0.4f * (float) Math.sin(time * 2.6f + seed);
+                int lava = alpha(0xFFFF7B3C, (int) (0xFF * pulse));
+                d.line(x, groundY - 52f * s, x - 6f * s, groundY - 28f * s, 4f * s, lava);
+                d.line(x - 6f * s, groundY - 28f * s, x + 4f * s, groundY - 8f * s, 3.4f * s, lava);
+                d.circle(x, groundY - 56f * s, 9f * s, alpha(0xFFFF7B3C, (int) (0x55 * pulse)));
+            }
+            case 19 -> { // farol com feixe a rodar
+                float h = 92f * s;
+                d.rect(x - 11f * s, groundY - h, 22f * s, h, 0xFFFFFFFF);
+                d.rect(x - 11f * s, groundY - h * 0.72f, 22f * s, h * 0.18f, 0xFFE5484D);
+                d.rect(x - 11f * s, groundY - h * 0.36f, 22f * s, h * 0.18f, 0xFFE5484D);
+                d.triangle(x - 15f * s, groundY - h, x + 15f * s, groundY - h, x, groundY - h - 16f * s, 0xFF2B3A4A);
+                float beam = (float) Math.sin(time * 0.7f + seed);
+                d.triangle(x, groundY - h + 4f * s, x + beam * 120f * s, groundY - h - 26f * s,
+                        x + beam * 120f * s, groundY - h + 30f * s, 0x2BFFE08A);
+                d.circle(x, groundY - h + 4f * s, 13f * s, 0x44FFE08A);
+                d.circle(x, groundY - h + 4f * s, 6f * s, 0xFFFFE08A);
+            }
+            default -> { // jardim / floresta / rio / cerejeiras: árvore redonda
                 d.rect(x - 4f * s, groundY - 30f * s, 8f * s, 30f * s, 0xFF6B4A2B);
-                int leaf = themeIndex == 4 ? 0xFFD96C2E : mix(theme.groundTop, 0xFF1E6B3A, 0.35f);
+                int leaf = themeIndex == 4 ? 0xFFD96C2E
+                        : themeIndex == 18 ? 0xFFFF9EC4
+                        : mix(theme.groundTop, 0xFF1E6B3A, 0.35f);
                 float sway = (float) Math.sin(time * 1.2f + seed * 1.7f) * 2f;
                 d.circle(x + sway, groundY - 52f * s, 26f * s, leaf);
                 d.circle(x - 18f * s + sway, groundY - 38f * s, 18f * s, mix(leaf, theme.skyBottom, 0.18f));
                 d.circle(x + 18f * s + sway, groundY - 38f * s, 18f * s, mix(leaf, 0xFF000000, 0.12f));
-                if (themeIndex != 4) {
+                if (themeIndex != 4 && themeIndex != 18) {
                     for (int i = 0; i < 4; i++) {
                         d.circle(x + (hash(seed * 13 + i) - 0.5f) * 40f * s,
                                 groundY - (40f + hash(seed * 19 + i) * 24f) * s, 3f * s, 0xFFFF6B9D);
@@ -476,7 +572,7 @@ public class Renderer {
                     float y = wrap(seedB * 580f + time * (26f + seedA * 30f), 580f) - 20f;
                     d.circle(x, y, 1.8f + seedB * 2.4f, 0xDDFFFFFF);
                 }
-                case 2, 9 -> { // pirilampos / motas a brilhar
+                case 2, 9, 16 -> { // pirilampos / motas a brilhar
                     float x = wrap(seedA * 1040f - cam * 0.5f + (float) Math.sin(time * 0.7f + i * 2.1f) * 26f, Draw.WIDTH + 40f) - 20f;
                     float y = 190f + seedB * 250f + (float) Math.cos(time * 0.9f + i * 1.7f) * 16f;
                     float glow = 0.5f + 0.5f * (float) Math.sin(time * 2.4f + i * 2.7f);
@@ -484,20 +580,27 @@ public class Renderer {
                     d.circle(x, y, 6f, alpha(c, (int) (0x33 * glow)));
                     d.circle(x, y, 2.2f, alpha(c, (int) (0xEE * glow)));
                 }
-                case 4, 0 -> { // folhas de outono / pétalas a tombar
+                case 4, 0, 18 -> { // folhas de outono / pétalas a tombar
                     float x = wrap(seedA * 1100f - cam * 0.5f - time * 34f + (float) Math.sin(time * 1.8f + i) * 20f, Draw.WIDTH + 60f) - 30f;
                     float y = wrap(seedB * 600f + time * (30f + seedA * 26f), 600f) - 30f;
                     int c = themeIndex == 4 ? (i % 2 == 0 ? 0xFFE07B39 : 0xFFC94F4F) : 0xFFFFB7D5;
                     float tumble = (float) Math.abs(Math.sin(time * 3f + i * 1.9f));
                     d.oval(x - 5f, y - 3f, 10f, 3f + tumble * 5f, alpha(c, 0xCC));
                 }
-                case 8 -> { // confetes da festa
+                case 8, 14 -> { // confetes da festa / do mercado
                     float x = wrap(seedA * 1040f - cam * 0.5f + (float) Math.sin(time * 2f + i) * 18f, Draw.WIDTH + 40f) - 20f;
                     float y = wrap(seedB * 600f + time * (36f + seedA * 30f), 600f) - 30f;
                     int[] cols = {0xFFFF6B9D, 0xFFFFC93C, 0xFF6BB8FF, 0xFF7DFFB2, 0xFFB388FF};
                     d.rect(x, y, 7f, 3f + (float) Math.abs(Math.sin(time * 4f + i)) * 5f, alpha(cols[i % 5], 0xDD));
                 }
-                default -> { // brilhos suaves (praia, rio, deserto, telhados)
+                case 17 -> { // brasas do vulcão a subir
+                    float x = wrap(seedA * 1040f - cam * 0.45f + (float) Math.sin(time * 2f + i) * 14f, Draw.WIDTH + 40f) - 20f;
+                    float y = Draw.HEIGHT - wrap(seedB * 560f + time * (34f + seedA * 36f), 560f);
+                    float glow = 0.5f + 0.5f * (float) Math.sin(time * 5f + i * 2.9f);
+                    d.circle(x, y, 5f, alpha(0xFFFF7B3C, (int) (0x44 * glow)));
+                    d.circle(x, y, 2.1f, alpha(0xFFFFC93C, (int) (0xEE * glow)));
+                }
+                default -> { // brilhos suaves (praia, rio, deserto, telhados, lagoa, cascata, farol)
                     float x = wrap(seedA * 1040f - cam * 0.45f + time * 12f, Draw.WIDTH + 40f) - 20f;
                     float y = 120f + seedB * 330f + (float) Math.sin(time * 1.1f + i * 2.3f) * 12f;
                     float glow = 0.4f + 0.6f * (float) Math.abs(Math.sin(time * 1.8f + i * 1.3f));
@@ -732,7 +835,7 @@ public class Renderer {
             d.oval(x + 10f, p.y + p.h + 4f, p.w - 20f, 10f, alpha(theme.accent, 0x33));
         }
         // Tufos e flores a abanar na brisa (não na gruta nem na neve).
-        if (themeIndex != 9 && themeIndex != 5 && themeIndex != 11) {
+        if (themeIndex != 9 && themeIndex != 5 && themeIndex != 11 && themeIndex != 17) {
             int start = (int) Math.floor(p.x / 64f);
             int end = (int) Math.ceil((p.x + p.w) / 64f);
             for (int k = start; k <= end; k++) {
@@ -1067,6 +1170,25 @@ public class Renderer {
             "A Yang está a descansar um bocadinho.",
             "Nível " + (g.level.index + 1) + " · " + g.level.name,
         }, "Continuar");
+        float[] r = PHOTO_PAUSE_RECT;
+        d.roundRect(r[0] + 3f, r[1] + 5f, r[2], r[3], r[3] / 2f, 0x44000000);
+        d.roundRect(r[0], r[1], r[2], r[3], r[3] / 2f, 0xFF1A1A2E);
+        d.text("📷  Modo foto", r[0] + r[2] / 2f, r[1] + 31f, 20f, 0xFFFFC93C, true, 1);
+    }
+
+    private static void drawPhotoButton(Game g, Draw d) {
+        float[] r = PHOTO_BTN_RECT;
+        d.circle(r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] / 2f, 0xB31A1A2E);
+        d.text("📷", r[0] + r[2] / 2f, r[1] + 37f, 24f, 0xFFFFFFFF, true, 1);
+    }
+
+    /** Barra mínima do modo foto (não entra na captura: ver Game.photoCapture). */
+    private static void drawPhotoBar(Game g, Draw d) {
+        d.roundRect(196, 468, 568, 68, 34f, 0xAA1A1A2E);
+        drawMenuButton(d, PHOTO_SAVE_RECT, "📷  Guardar");
+        drawMenuButton(d, PHOTO_SHARE_RECT, "Partilhar");
+        drawMenuButton(d, PHOTO_EXIT_RECT, "Sair");
+        d.text("Modo foto · " + g.level.name, 24, 38, 18f, 0xFFFFFFFF, true, 0);
     }
 
     private static void drawLevelComplete(Game g, Draw d) {

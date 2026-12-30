@@ -43,6 +43,9 @@ public class MainActivity extends Activity {
             @Override public boolean onShowLeaderboards() {
                 return playGames.showLeaderboards();
             }
+            @Override public String onPhotoRequested(boolean share) {
+                return PhotoCapture.capture(MainActivity.this, game, share);
+            }
         };
 
         setContentView(new GameView(this, game));
@@ -73,7 +76,9 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         // No menu, o botão voltar sai; durante o jogo, volta ao menu/pausa.
-        if (game != null && game.settingsOpen) {
+        if (game != null && game.photoMode) {
+            synchronized (game) { game.exitPhotoMode(); }
+        } else if (game != null && game.settingsOpen) {
             synchronized (game) {
                 game.settingsOpen = false;
                 game.confirmResetProgress = false;

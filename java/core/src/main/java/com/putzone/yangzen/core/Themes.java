@@ -3,8 +3,9 @@ package com.putzone.yangzen.core;
 /**
  * Cenários dos níveis: nome e cores.
  *
- * Há 12 cenários que rodam pelos 30 níveis, por isso cada bloco de 10
- * mistura lugares conhecidos e novos. As cores são números ARGB
+ * Há 20 cenários para os 30 níveis: os níveis 1 a 20 são todos em
+ * lugares diferentes (o segundo bloco traz oito cenários novos) e o
+ * bloco final regressa aos lugares do primeiro, como uma volta a casa. As cores são números ARGB
  * (alfa, vermelho, verde, azul), o formato que o Java2D e o Android
  * percebem os dois.
  */
@@ -36,6 +37,15 @@ public class Themes {
         new Theme("Gruta dos Cristais",  0xFF1A1033, 0xFF33215E, 0xFF241547, 0xFF3A2A5E, 0xFF5E4A8A, 0xFF7DF9FF, true),
         new Theme("Chuva na Cidade",     0xFF5A6B7D, 0xFF9FB2C4, 0xFF46566B, 0xFF3D4652, 0xFF5A6B7D, 0xFFFFC93C, false),
         new Theme("Aurora",              0xFF0B2B3D, 0xFF1E6B6B, 0xFF123D4A, 0xFF2A4A5A, 0xFFDFF6FF, 0xFF7DFFB2, true),
+        // Cenários novos do segundo bloco (níveis 13 a 20).
+        new Theme("Lagoa dos Nenúfares", 0xFF7FD8D0, 0xFFE6FFF4, 0xFF4FA88A, 0xFF3E6B52, 0xFF6FCF97, 0xFFFF9EC4, false),
+        new Theme("Campo de Girassóis",  0xFF8AD0F7, 0xFFFFF0C2, 0xFFC9A93C, 0xFF7A5A2B, 0xFFA8B93C, 0xFFFFC93C, false),
+        new Theme("Mercado Colorido",    0xFFFFC98A, 0xFFFFF3D6, 0xFFB5654D, 0xFF8A5A44, 0xFFC98A6B, 0xFFFF6B9D, false),
+        new Theme("Cascata Escondida",   0xFF6FC3DF, 0xFFDFF7FF, 0xFF3E7A6B, 0xFF4A5E52, 0xFF5E9E7A, 0xFF7DF9FF, false),
+        new Theme("Dunas ao Luar",       0xFF2B2350, 0xFF5E4A8A, 0xFF4A3A6B, 0xFF6B5585, 0xFF9E86B8, 0xFFFFE08A, true),
+        new Theme("Vulcão Adormecido",   0xFF4A2A33, 0xFFB5654D, 0xFF5E3A3A, 0xFF3A2A2E, 0xFF6B4A44, 0xFFFF7B3C, true),
+        new Theme("Jardim de Cerejeiras",0xFFBFE3FF, 0xFFFFE6F2, 0xFF9ED07A, 0xFF6B4A2B, 0xFF7FB069, 0xFFFF9EC4, false),
+        new Theme("Farol à Beira-Mar",   0xFF2B3A6B, 0xFFFF9E5E, 0xFF2E4A5E, 0xFF4A4238, 0xFF8A7A5E, 0xFFFFE08A, true),
     };
 
     public static Theme of(int levelIndex) {

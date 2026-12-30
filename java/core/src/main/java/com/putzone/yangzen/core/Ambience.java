@@ -16,7 +16,8 @@ public class Ambience {
 
     /** Ambiente do menu: jardim calmo com pássaros. */
     public static short[] renderLoop(int trackId) {
-        int theme = trackId == Music.MENU ? 0 : ((trackId % 12) + 12) % 12;
+        int theme = trackId == Music.MENU ? 0
+                : ((trackId % Themes.ALL.length) + Themes.ALL.length) % Themes.ALL.length;
         int total = (int) (SECONDS * SAMPLE_RATE);
         double[] mix = new double[total];
         Random rng = new Random(777000L + theme * 131L);
@@ -30,6 +31,13 @@ public class Ambience {
             case 8 -> { crickets(mix, rng); murmur(mix, rng); }                     // festa da aldeia
             case 9 -> drips(mix, rng);                                              // gruta
             case 10 -> rain(mix, rng);                                              // chuva
+            case 12 -> { birds(mix, rng, 10); frogs(mix, rng); breeze(mix, rng, 0.04); } // lagoa
+            case 13, 18 -> { birds(mix, rng, 16); breeze(mix, rng, 0.06); }         // girassóis/cerejeiras
+            case 14 -> { murmur(mix, rng); birds(mix, rng, 6); }                    // mercado
+            case 15 -> { waves(mix); drips(mix, rng); }                             // cascata
+            case 16 -> { crickets(mix, rng); breeze(mix, rng, 0.09); }              // dunas ao luar
+            case 17 -> breeze(mix, rng, 0.16);                                      // vulcão: vento quente
+            case 19 -> { waves(mix); gulls(mix, rng); breeze(mix, rng, 0.05); }     // farol
             default -> breeze(mix, rng, 0.05);
         }
 
@@ -65,6 +73,12 @@ public class Ambience {
                 chirp(mix, at + k * 0.16, 2600 + rng.nextInt(1400),
                         3400 + rng.nextInt(1200), 0.11, 0.16);
             }
+        }
+    }
+
+    private static void frogs(double[] mix, Random rng) {
+        for (int i = 0; i < 8; i++) { // coaxar grave e curto da lagoa
+            chirp(mix, rng.nextDouble() * SECONDS, 320 + rng.nextInt(120), 210, 0.18, 0.10);
         }
     }
 

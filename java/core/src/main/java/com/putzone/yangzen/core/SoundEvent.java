@@ -28,5 +28,6 @@ public enum SoundEvent {
     LAND,         // aterrar de um salto alto
     SKID,         // derrapar ao mudar de direção
     BARK,         // latido do cão que se aproxima
-    JUMP          // impulso do salto
+    JUMP,         // impulso do salto
+    PHOTO_SHUTTER // clique do modo foto
 }

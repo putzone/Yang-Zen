@@ -17,7 +17,7 @@ import java.util.Random;
  * e graves, cenários de festa/praia mais rápidos e brilhantes.
  */
 public class Music {
-    /** Faixa do menu (as dos cenários são 0..11, como em Themes). */
+    /** Faixa do menu (as dos cenários são 0..19, como em Themes). */
     public static final int MENU = -1;
     public static final int SAMPLE_RATE = 22050;
     private static final int STEPS = 32; // colcheias por loop
@@ -61,6 +61,14 @@ public class Music {
         new Track("Gruta dos Cristais", 62,  80, PENTA_MENOR, 0.38, 0.60, 110L),
         new Track("Chuva na Cidade",    66,  86, DORICO,      0.46, 0.22, 111L),
         new Track("Aurora",             68,  82, PENTA_MAIOR, 0.44, 0.48, 112L),
+        new Track("Lagoa dos Nenúfares",70,  88, PENTA_MAIOR, 0.46, 0.30, 113L),
+        new Track("Campo de Girassóis", 73, 106, PENTA_MAIOR, 0.62, 0.42, 114L),
+        new Track("Mercado Colorido",   71, 112, DORICO,      0.66, 0.46, 115L),
+        new Track("Cascata Escondida",  72,  94, PENTA_MAIOR, 0.50, 0.52, 116L),
+        new Track("Dunas ao Luar",      63,  78, PENTA_MENOR, 0.40, 0.20, 117L),
+        new Track("Vulcão Adormecido",  60,  84, PENTA_MENOR, 0.44, 0.26, 118L),
+        new Track("Jardim de Cerejeiras",74,  90, PENTA_MAIOR, 0.48, 0.50, 119L),
+        new Track("Farol à Beira-Mar",  67,  86, DORICO,      0.46, 0.34, 120L),
     };
 
     public static Track track(int id) {

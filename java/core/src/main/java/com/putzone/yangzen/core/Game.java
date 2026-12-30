@@ -42,6 +42,12 @@ public class Game {
     /** À espera de confirmação para apagar o progresso (definições do menu). */
     public boolean confirmResetProgress = false;
     private int draggingSlider = -1; // 0 música, 1 sons
+    /** Modo foto: cena congelada, sem HUD, para guardar/partilhar captura. */
+    public boolean photoMode = false;
+    /** A plataforma está a renderizar a captura: esconder a barra da foto. */
+    public boolean photoCapture = false;
+    public float photoFlashTimer = 0f;
+    private boolean photoReturnToMenu = false;
 
     // Menu
     public int menuBlock = 0;      // bloco visível: 0, 1 ou 2
@@ -95,6 +101,50 @@ public class Game {
         default boolean onShowAchievements() { return false; }
         /** Abre as tabelas Play Games. False = ainda não ligado nesta plataforma. */
         default boolean onShowLeaderboards() { return false; }
+        /**
+         * Guarda (share=false) ou partilha (share=true) a captura do modo
+         * foto. A plataforma renderiza a cena com photoCapture=true, por
+         * isso a captura não tem HUD nem barra de botões. Devolve a
+         * mensagem para o toast, ou null se não foi possível.
+         */
+        default String onPhotoRequested(boolean share) { return null; }
+    }
+
+    // ---------------- Modo foto ----------------
+
+    /** Entra no modo foto: do menu usa o nível selecionado; da pausa, a cena atual. */
+    public void enterPhotoMode() {
+        if (photoMode || settingsOpen) return;
+        if (state == State.MENU) {
+            if (!progress.isUnlocked(menuSelected)) { lockedAttempt(menuSelected); return; }
+            startLevel(menuSelected);
+            photoReturnToMenu = true;
+        } else if (state == State.PLAYING || state == State.PAUSED) {
+            photoReturnToMenu = false;
+        } else {
+            return;
+        }
+        state = State.PLAYING; // cena desenhada como em jogo, mas congelada
+        speechTimer = 0f;
+        photoMode = true;
+        soundEvents.add(SoundEvent.SELECT);
+    }
+
+    public void exitPhotoMode() {
+        if (!photoMode) return;
+        photoMode = false;
+        state = photoReturnToMenu ? State.MENU : State.PAUSED;
+        soundEvents.add(SoundEvent.SELECT);
+    }
+
+    /** Tira a foto: flash, clique e captura pela plataforma. */
+    public void takePhoto(boolean share) {
+        if (!photoMode) return;
+        photoFlashTimer = 0.35f;
+        soundEvents.add(SoundEvent.PHOTO_SHUTTER);
+        String message = listener != null ? listener.onPhotoRequested(share) : null;
+        toast = message != null ? message : "Não foi possível guardar a foto.";
+        toastTimer = 2.8f;
     }
 
     /** Botões Play Games do menu, com mensagem simpática se ainda não houver ligação. */
@@ -213,6 +263,7 @@ public class Game {
         respawnX = 90f;
         placeCatAt(respawnX);
         cameraX = 0f;
+        photoMode = false;
         state = State.PLAYING;
     }
 
@@ -295,6 +346,7 @@ public class Game {
 
     /** Arrastar sliders de volume (rato ou dedo), coordenadas virtuais. */
     public boolean onPointerDown(float x, float y) {
+        if (photoMode) return false; // sem botões de som/definições na foto
         if (inside(x, y, Renderer.SOUND_BTN_RECT)
                 || (state == State.MENU && inside(x, y, Renderer.SETTINGS_BTN_RECT))) {
             settingsOpen = !settingsOpen;
@@ -362,6 +414,14 @@ public class Game {
     }
 
     private void updateStep(float dt, Input input) {
+        if (photoMode) { // cena congelada; só flash e toast avançam
+            if (photoFlashTimer > 0) photoFlashTimer -= dt;
+            if (toastTimer > 0) toastTimer -= dt;
+            if (input.backPressed || input.pausePressed) exitPhotoMode();
+            if (input.confirmPressed) takePhoto(false);
+            input.clearPressed();
+            return;
+        }
         time += dt;
         if (toastTimer > 0) toastTimer -= dt;
         if (shakeTimer > 0) shakeTimer -= dt;
@@ -683,11 +743,18 @@ public class Game {
 
     /** Toque/clique simples. Devolve true se consumiu (menu, pausas, etc.). */
     public boolean onTap(float x, float y) {
+        if (photoMode) {
+            if (inside(x, y, Renderer.PHOTO_SAVE_RECT)) takePhoto(false);
+            else if (inside(x, y, Renderer.PHOTO_SHARE_RECT)) takePhoto(true);
+            else if (inside(x, y, Renderer.PHOTO_EXIT_RECT)) exitPhotoMode();
+            return true;
+        }
         if (onPointerDown(x, y)) { onPointerUp(); return true; }
         if (settingsOpen) return true;
         switch (state) {
             case MENU -> {
-                // Botões Play Games e definições.
+                // Botões Play Games, definições e modo foto.
+                if (inside(x, y, Renderer.PHOTO_BTN_RECT)) { enterPhotoMode(); return true; }
                 if (inside(x, y, Renderer.ACHIEVEMENTS_RECT)) { showAchievements(); return true; }
                 if (inside(x, y, Renderer.LEADERBOARDS_RECT)) { showLeaderboards(); return true; }
                 // Tiles do bloco visível.
@@ -710,7 +777,14 @@ public class Game {
                 if (inside(x, y, Renderer.PLAY_RECT)) { startLevel(menuSelected); return true; }
                 return false;
             }
-            case PAUSED -> { if (!settingsOpen) state = State.PLAYING; return true; }
+            case PAUSED -> {
+                if (!settingsOpen && inside(x, y, Renderer.PHOTO_PAUSE_RECT)) {
+                    enterPhotoMode();
+                } else if (!settingsOpen) {
+                    state = State.PLAYING;
+                }
+                return true;
+            }
             case LEVEL_COMPLETE -> {
                 int next = level.index + 1;
                 if (next < Progress.TOTAL_LEVELS) startLevel(next);

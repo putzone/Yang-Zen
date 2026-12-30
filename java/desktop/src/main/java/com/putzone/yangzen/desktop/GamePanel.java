@@ -25,7 +25,8 @@ import java.awt.event.MouseEvent;
  *
  * Controlos: ← → andar, Espaço/↑ saltar (segurar = salto maior),
  * ↓ descer/queda rápida, P ou Esc pausa, Enter confirmar,
- * 1–9/0 escolher nível do bloco, F ecrã inteiro, M silenciar.
+ * 1–9/0 escolher nível do bloco, F ecrã inteiro, M silenciar,
+ * C modo foto (Enter guarda a foto, Esc sai).
  */
 public class GamePanel extends JPanel {
     private final Game game;
@@ -103,6 +104,12 @@ public class GamePanel extends JPanel {
             case KeyEvent.VK_P -> { if (pressed) input.pausePressed = true; }
             case KeyEvent.VK_ESCAPE -> { if (pressed) input.backPressed = true; }
             case KeyEvent.VK_F -> { if (pressed) toggleFullscreen(); }
+            case KeyEvent.VK_C -> { // modo foto
+                if (pressed) {
+                    if (game.photoMode) game.exitPhotoMode();
+                    else game.enterPhotoMode();
+                }
+            }
             case KeyEvent.VK_M -> {
                 if (pressed) {
                     game.progress.muted = !game.progress.muted;

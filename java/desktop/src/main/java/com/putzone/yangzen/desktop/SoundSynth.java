@@ -46,6 +46,7 @@ public class SoundSynth {
                 case SKID -> noise(0.16, volume * 0.3f);
                 case BARK -> { tone(320, 180, 0.09, volume * 0.8f, 30); tone(340, 190, 0.09, volume * 0.7f, 30); }
                 case JUMP -> tone(420, 760, 0.12, volume * 0.35f, 0);
+                case PHOTO_SHUTTER -> { noise(0.05, volume * 0.8f); tone(1500, 900, 0.07, volume * 0.5f, 0); }
             }
         });
     }

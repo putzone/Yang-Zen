@@ -112,7 +112,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
         canvas.scale(scale, scale);
         synchronized (game) {
             Renderer.draw(game, new AndroidDraw(canvas));
-            if (game.state == Game.State.PLAYING) drawTouchButtons(canvas);
+            if (game.state == Game.State.PLAYING && !game.photoMode) drawTouchButtons(canvas);
         }
         canvas.restore();
     }
@@ -147,7 +147,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
             float vx = (event.getX(i) - offsetX) / scale;
             float vy = (event.getY(i) - offsetY) / scale;
             synchronized (game) {
-                if (game.settingsOpen || game.onPointerDown(vx, vy)) {
+                if (game.photoMode) {
+                    game.onTap(vx, vy);
+                } else if (game.settingsOpen || game.onPointerDown(vx, vy)) {
                     if (game.settingsOpen && game.state == Game.State.PLAYING) {
                         game.state = Game.State.PAUSED;
                     }

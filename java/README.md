@@ -117,3 +117,19 @@ mesma, só com progresso local. Falta, por ordem:
   velocidade, gravidade, colisões eixo a eixo.
 - `Progress.toText/fromText` mostra serialização simples sem
   bibliotecas — o mesmo formato serve PC e Android.
+
+## Novidades da 1.0.2
+
+- **20 cenários**: os níveis 1 a 20 são todos em lugares diferentes.
+  O segundo bloco traz oito cenários novos (Lagoa dos Nenúfares, Campo
+  de Girassóis, Mercado Colorido, Cascata Escondida, Dunas ao Luar,
+  Vulcão Adormecido, Jardim de Cerejeiras e Farol à Beira-Mar), cada
+  um com música e sons da natureza próprios; o bloco final regressa
+  aos lugares do primeiro. A dificuldade em ciclos de 10 não muda.
+- **Modo foto**: botão 📷 no menu (ou na pausa; tecla C no PC) congela
+  a cena sem HUD. Guardar/partilhar captura 1920×1080 — no Android vai
+  para a galeria (Pictures/YangZen, sem permissões no Android 10+) ou
+  para o seletor de partilha; no PC guarda PNG em ~/Pictures/YangZen.
+- **Play Games**: guia passo a passo em
+  `../yang-zen-playstore/play-games/GUIA-PLAY-GAMES.md`, com os ícones
+  512×512 das 23 conquistas em `play-games/icones-conquistas/`.

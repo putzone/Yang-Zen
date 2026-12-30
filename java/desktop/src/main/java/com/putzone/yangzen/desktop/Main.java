@@ -23,6 +23,9 @@ public class Main {
         game.listener = new Game.Listener() {
             @Override public void onProgressChanged() { saveProgress(progress); }
             @Override public void onLevelCompleted(int levelIndex) { saveProgress(progress); }
+            @Override public String onPhotoRequested(boolean share) {
+                return PhotoCapture.capture(game, share);
+            }
         };
 
         SwingUtilities.invokeLater(() -> {
