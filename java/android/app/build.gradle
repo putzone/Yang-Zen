@@ -11,7 +11,9 @@ android {
         applicationId 'com.putzone.yangzen'
         minSdk 24
         targetSdk 36
-        versionCode 5
+        // O versionCode tem de subir em cada upload para a Play Console,
+        // mesmo que o versionName fique igual. O 5 já foi utilizado.
+        versionCode 6
         versionName '1.0.4'
     }
 
