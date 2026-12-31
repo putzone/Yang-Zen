@@ -26,6 +26,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
     private final MusicPlayer music = new MusicPlayer();
     private final MusicPlayer ambience = new MusicPlayer(true);
     private final Paint buttonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final AndroidDraw draw = new AndroidDraw(null);
     private Thread thread;
     private volatile boolean running = false;
 
@@ -111,7 +112,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
                 (getHeight() - Draw.HEIGHT * scale) / 2f);
         canvas.scale(scale, scale);
         synchronized (game) {
-            Renderer.draw(game, new AndroidDraw(canvas));
+            draw.setCanvas(canvas);
+            Renderer.draw(game, draw);
             if (game.state == Game.State.PLAYING && !game.photoMode) drawTouchButtons(canvas);
         }
         canvas.restore();

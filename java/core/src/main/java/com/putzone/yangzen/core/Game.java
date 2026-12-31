@@ -360,9 +360,18 @@ public class Game {
         lastUnlockedNew = progress.recordLevelResult(level.index, fishCaught, lastStars, score);
 
         // Conquistas derivadas desta tentativa.
-        if (fishCaught >= total && total > 0) totals.anyLevelClean = true;
-        if (!puddleDamage) totals.anyLevelNoPuddle = true;
-        if (!tookDamage) totals.anyLevelNoDamage = true;
+        if (fishCaught >= total && total > 0) {
+            totals.anyLevelClean = true;
+            progress.nivelLimpo = true;
+        }
+        if (!puddleDamage) {
+            totals.anyLevelNoPuddle = true;
+            progress.semMolhar = true;
+        }
+        if (!tookDamage) {
+            totals.anyLevelNoDamage = true;
+            progress.intacta = true;
+        }
         Achievements.LevelTotals fresh = Achievements.LevelTotals.fromProgress(progress);
         totals.threeStarLevels = fresh.threeStarLevels;
         totals.anyBlockPerfect = fresh.anyBlockPerfect;
@@ -374,7 +383,10 @@ public class Game {
                     clean = false;
                 }
             }
-            if (clean) totals.anyBlockClean = true;
+            if (clean) {
+                totals.anyBlockClean = true;
+                progress.blocoLimpo = true;
+            }
         }
 
         spawnBurst(catX + catW / 2f, catY - 30f, 46,

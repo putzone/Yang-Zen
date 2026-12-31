@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
             }
         };
 
+        // Gravar já: o construtor do Game atualizou ultimoDia, e a
+        // conquista «regresso» depende disso mesmo sem jogar um nível.
+        saveProgress(prefs, progress);
         setContentView(new GameView(this, game));
         playGames.signIn();
         playGames.syncProgress(game);

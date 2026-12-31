@@ -31,7 +31,7 @@ nunca ser injusto.
 
 O que encontras no Yang Zen:
 
-• 30 níveis longos em 12 cenários diferentes, do jardim à aurora
+• 30 níveis longos em 20 cenários diferentes, do jardim à aurora
 • Desbloqueio nível a nível e blocos de 10 níveis
 • Peixes para apanhar, estrelas para conquistar e novelos de lã que dão
   vidas extra
