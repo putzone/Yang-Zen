@@ -24,6 +24,13 @@ public class Progress {
     public float soundVolume = 1.0f;
     public boolean muted = false;
 
+    // Definições de acessibilidade/controlos (1.0.7). Linhas novas no
+    // formato: versões antigas ignoram-nas, por isso é compatível.
+    public float touchButtonScale = 1.0f;   // 0.7 a 1.3
+    public float touchButtonOpacity = 0.55f; // 0.25 a 1.0
+    public boolean vibration = true;
+    public boolean reducedMotion = false;
+
     // Contadores acumulados para conquistas.
     public int fishLifetime = 0;
     public int dogsStomped = 0;
@@ -129,6 +136,10 @@ public class Progress {
         sb.append("musica ").append(musicVolume).append('\n');
         sb.append("sons ").append(soundVolume).append('\n');
         sb.append("silencio ").append(muted ? 1 : 0).append('\n');
+        sb.append("botoesTamanho ").append(touchButtonScale).append('\n');
+        sb.append("botoesOpacidade ").append(touchButtonOpacity).append('\n');
+        sb.append("vibracao ").append(vibration ? 1 : 0).append('\n');
+        sb.append("movimentoReduzido ").append(reducedMotion ? 1 : 0).append('\n');
         sb.append("peixesTotal ").append(fishLifetime).append('\n');
         sb.append("caesPisados ").append(dogsStomped).append('\n');
         sb.append("almofadas ").append(cushionsUsed).append('\n');
@@ -167,6 +178,12 @@ public class Progress {
                     case "musica" -> p.musicVolume = clamp01(Float.parseFloat(parts[1]));
                     case "sons" -> p.soundVolume = clamp01(Float.parseFloat(parts[1]));
                     case "silencio" -> p.muted = "1".equals(parts[1]);
+                    case "botoesTamanho" -> p.touchButtonScale =
+                            Math.max(0.7f, Math.min(1.3f, Float.parseFloat(parts[1])));
+                    case "botoesOpacidade" -> p.touchButtonOpacity =
+                            Math.max(0.25f, Math.min(1f, Float.parseFloat(parts[1])));
+                    case "vibracao" -> p.vibration = "1".equals(parts[1]);
+                    case "movimentoReduzido" -> p.reducedMotion = "1".equals(parts[1]);
                     case "peixesTotal" -> p.fishLifetime = Math.max(0, Integer.parseInt(parts[1]));
                     case "caesPisados" -> p.dogsStomped = Math.max(0, Integer.parseInt(parts[1]));
                     case "almofadas" -> p.cushionsUsed = Math.max(0, Integer.parseInt(parts[1]));

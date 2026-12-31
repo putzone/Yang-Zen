@@ -100,6 +100,7 @@ public class Game {
     /** Explosão curta de partículas; teto baixo para o telemóvel não sofrer. */
     public void spawnBurst(float x, float y, int count, int[] colors,
                            float speed, float life, float size, float gravity, int shape) {
+        if (progress.reducedMotion) count = Math.max(2, count / 4);
         for (int i = 0; i < count; i++) {
             if (particles.size() >= 220) particles.remove(0);
             Particle pt = new Particle();
@@ -119,6 +120,7 @@ public class Game {
 
     /** Poeirinha baixa (correr, aterrar, derrapar). */
     public void spawnDust(float x, float y, int count, float spread) {
+        if (progress.reducedMotion) return; // sem poeirinha decorativa
         for (int i = 0; i < count; i++) {
             if (particles.size() >= 220) particles.remove(0);
             Particle pt = new Particle();
@@ -181,6 +183,8 @@ public class Game {
          * mensagem para o toast, ou null se não foi possível.
          */
         default String onPhotoRequested(boolean share) { return null; }
+        /** Peixe apanhado: a plataforma pode vibrar (se a definição estiver ligada). */
+        default void onFishCaught() { }
     }
 
     // ---------------- Modo foto ----------------
@@ -464,6 +468,18 @@ public class Game {
             soundEvents.add(SoundEvent.DENIED);
             return true;
         }
+        if (full && inside(x, y, Renderer.VIBRATION_RECT)) {
+            progress.vibration = !progress.vibration;
+            soundEvents.add(SoundEvent.SELECT);
+            if (listener != null) listener.onProgressChanged();
+            return true;
+        }
+        if (full && inside(x, y, Renderer.REDUCED_MOTION_RECT)) {
+            progress.reducedMotion = !progress.reducedMotion;
+            soundEvents.add(SoundEvent.SELECT);
+            if (listener != null) listener.onProgressChanged();
+            return true;
+        }
         if (inside(x, y, mute)) {
             progress.muted = !progress.muted;
             if (listener != null) listener.onProgressChanged();
@@ -471,6 +487,12 @@ public class Game {
         }
         if (inside(x, y, musicSlider)) { draggingSlider = 0; dragTo(x); return true; }
         if (inside(x, y, soundSlider)) { draggingSlider = 1; dragTo(x); return true; }
+        if (full && inside(x, y, Renderer.BUTTON_SIZE_SLIDER_RECT)) {
+            draggingSlider = 2; dragTo(x); return true;
+        }
+        if (full && inside(x, y, Renderer.BUTTON_OPACITY_SLIDER_RECT)) {
+            draggingSlider = 3; dragTo(x); return true;
+        }
         if (inside(x, y, close)) { settingsOpen = false; confirmResetProgress = false; return true; }
         return inside(x, y, panel); // consome toques no painel
     }
@@ -485,12 +507,19 @@ public class Game {
 
     private void dragTo(float x) {
         boolean full = state == State.MENU;
-        float[] r = draggingSlider == 0
-                ? (full ? Renderer.FULL_MUSIC_SLIDER_RECT : Renderer.MUSIC_SLIDER_RECT)
-                : (full ? Renderer.FULL_SOUND_SLIDER_RECT : Renderer.SOUND_SLIDER_RECT);
+        float[] r = switch (draggingSlider) {
+            case 0 -> full ? Renderer.FULL_MUSIC_SLIDER_RECT : Renderer.MUSIC_SLIDER_RECT;
+            case 1 -> full ? Renderer.FULL_SOUND_SLIDER_RECT : Renderer.SOUND_SLIDER_RECT;
+            case 2 -> Renderer.BUTTON_SIZE_SLIDER_RECT;
+            default -> Renderer.BUTTON_OPACITY_SLIDER_RECT;
+        };
         float v = clamp01((x - r[0]) / r[2]);
-        if (draggingSlider == 0) progress.musicVolume = v; else progress.soundVolume = v;
-        progress.muted = false;
+        switch (draggingSlider) {
+            case 0 -> { progress.musicVolume = v; progress.muted = false; }
+            case 1 -> { progress.soundVolume = v; progress.muted = false; }
+            case 2 -> progress.touchButtonScale = 0.7f + v * 0.6f;   // 0.7..1.3
+            default -> progress.touchButtonOpacity = 0.25f + v * 0.75f; // 0.25..1
+        }
         if (listener != null) listener.onProgressChanged();
     }
 
@@ -741,6 +770,7 @@ public class Game {
                         new int[]{0xFFFFC93C, 0xFFFF9F43, 0xFFFFFFFF}, 130f, 0.55f, 4f, 120f, 1);
                 soundEvents.add(SoundEvent.FISH);
                 soundEvents.add(SoundEvent.MEOW_HAPPY);
+                if (progress.vibration && listener != null) listener.onFishCaught();
                 say("Mrrp!");
                 if (listener != null) listener.onProgressChanged();
             }
@@ -896,10 +926,16 @@ public class Game {
                 return false;
             }
             case PAUSED -> {
-                if (!settingsOpen && inside(x, y, Renderer.PHOTO_PAUSE_RECT)) {
+                if (settingsOpen) return true;
+                if (inside(x, y, Renderer.PHOTO_PAUSE_RECT)) {
                     enterPhotoMode();
-                } else if (!settingsOpen) {
-                    state = State.PLAYING;
+                } else if (inside(x, y, Renderer.PAUSE_RESTART_RECT)) {
+                    startLevel(level.index);
+                } else if (inside(x, y, Renderer.PAUSE_MENU_RECT)) {
+                    state = State.MENU;
+                    fadeTimer = 0.35f;
+                } else {
+                    state = State.PLAYING; // Continuar ou tocar fora dos botões
                 }
                 return true;
             }
