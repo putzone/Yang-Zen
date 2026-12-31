@@ -1,4 +1,8 @@
-# Yang Zen — app Android (Capacitor)
+# Yang Zen — app Android (Capacitor) [ABANDONADO / NÃO PUBLICAR]
+
+> **NÃO COMPILAR NEM PUBLICAR A PARTIR DESTA PASTA.**
+> A app oficial/publicável é `../java/android/` (Java, mesma identidade `com.putzone.yangzen`).
+> Este diretório é apenas um registo de uma tentativa provisória em Capacitor.
 
 Projeto criado a 2026-12-30. App gratuita, sem anúncios.
 Nome: **Yang Zen** · Package id: **`com.putzone.yangzen`** (confirmado por

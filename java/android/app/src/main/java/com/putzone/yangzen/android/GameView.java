@@ -29,6 +29,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
     private final AndroidDraw draw = new AndroidDraw(null);
     private Thread thread;
     private volatile boolean running = false;
+    private volatile boolean hostPaused = false;
+    private boolean pausedByHost = false;
 
     // Botões táteis em coordenadas virtuais: {x, y, raio}
     private static final float[] BTN_LEFT = {84, 452, 52};
@@ -63,12 +65,45 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
         }
     }
 
+    public void onHostPause() {
+        hostPaused = true;
+        synchronized (game) {
+            if (game.state == Game.State.PLAYING && !game.photoMode) {
+                game.state = Game.State.PAUSED;
+                pausedByHost = true;
+            }
+            input.left = false;
+            input.right = false;
+            input.down = false;
+            input.jumpHeld = false;
+            input.jumpPressed = false;
+            input.confirmPressed = false;
+            input.pausePressed = false;
+            input.backPressed = false;
+        }
+        music.stop();
+        ambience.stop();
+    }
+
+    public void onHostResume() {
+        hostPaused = false;
+    }
+
     private void loop() {
         long last = System.nanoTime();
         while (running) {
             long now = System.nanoTime();
             float dt = (now - last) / 1_000_000_000f;
             last = now;
+            if (hostPaused) {
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                continue;
+            }
             synchronized (game) {
                 game.update(dt, input);
                 drainSounds();

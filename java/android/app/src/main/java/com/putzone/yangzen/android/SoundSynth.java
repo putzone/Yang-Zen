@@ -23,22 +23,38 @@ public class SoundSynth {
     });
 
     public void play(SoundEvent event, float volume, int fishCombo) {
-        if (volume <= 0f) return;
-        pool.execute(() -> {
+        if (volume <= 0f) {
+            return;
+        }
+        try {
+            pool.execute(() -> {
             switch (event) {
                 case MEOW_HAPPY -> tone(620, 980, 0.16, volume, 0);
                 case MEOW_SURPRISE -> tone(700, 1250, 0.22, volume, 0);
                 case MEOW_PURR -> tone(180, 150, 0.3, volume, 28);
                 case MEOW_HISS -> noise(0.22, volume * 0.7f);
-                case MEOW_HURT -> { tone(1150, 420, 0.55, volume, 22); tone(420, 300, 0.35, volume * 0.8f, 14); }
+                case MEOW_HURT -> {
+                    tone(1150, 420, 0.55, volume, 22);
+                    tone(420, 300, 0.35, volume * 0.8f, 14);
+                }
                 case FISH -> tone(760 + Math.min(fishCombo, 12) * 45, 1180 + Math.min(fishCombo, 12) * 45, 0.12, volume, 0);
                 case STOMP -> tone(300, 140, 0.14, volume, 0);
                 case BOUNCE -> tone(240, 720, 0.2, volume, 0);
                 case SPLASH -> noise(0.3, volume * 0.8f);
-                case CHECKPOINT -> { tone(880, 880, 0.12, volume, 0); tone(1320, 1320, 0.18, volume, 0); }
-                case UNLOCK -> { tone(660, 660, 0.12, volume, 0); tone(990, 990, 0.2, volume, 0); }
+                case CHECKPOINT -> {
+                    tone(880, 880, 0.12, volume, 0);
+                    tone(1320, 1320, 0.18, volume, 0);
+                }
+                case UNLOCK -> {
+                    tone(660, 660, 0.12, volume, 0);
+                    tone(990, 990, 0.2, volume, 0);
+                }
                 case DENIED -> tone(220, 180, 0.16, volume, 0);
-                case WIN -> { tone(660, 660, 0.14, volume, 0); tone(880, 880, 0.14, volume, 0); tone(1100, 1320, 0.3, volume, 0); }
+                case WIN -> {
+                    tone(660, 660, 0.14, volume, 0);
+                    tone(880, 880, 0.14, volume, 0);
+                    tone(1100, 1320, 0.3, volume, 0);
+                }
                 case GAME_OVER -> tone(520, 240, 0.7, volume, 8);
                 case SELECT -> tone(540, 640, 0.06, volume * 0.6f, 0);
                 case STEP -> noise(0.05, volume * 0.18f);
@@ -49,6 +65,13 @@ public class SoundSynth {
                 case PHOTO_SHUTTER -> { noise(0.05, volume * 0.8f); tone(1500, 900, 0.07, volume * 0.5f, 0); }
             }
         });
+        } catch (RuntimeException ignored) {
+            // Executor may be shutting down during teardown.
+        }
+    }
+
+    public void release() {
+        pool.shutdownNow();
     }
 
     private void tone(double freqStart, double freqEnd, double seconds, float volume, double vibratoHz) {
@@ -111,3 +134,4 @@ public class SoundSynth {
         }
     }
 }
+

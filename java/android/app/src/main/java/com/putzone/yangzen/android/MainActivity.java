@@ -19,6 +19,9 @@ public class MainActivity extends Activity {
 
     private Game game;
     private PlayGamesBridge playGames;
+    private SharedPreferences prefs;
+    private Progress progress;
+    private GameView gameView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,8 +29,8 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemBars();
 
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        Progress progress = Progress.fromText(prefs.getString(KEY_PROGRESS, ""));
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        progress = Progress.fromText(prefs.getString(KEY_PROGRESS, ""));
         game = new Game(progress);
         playGames = new PlayGamesBridge(this);
 
@@ -51,9 +54,30 @@ public class MainActivity extends Activity {
         // Gravar já: o construtor do Game atualizou ultimoDia, e a
         // conquista «regresso» depende disso mesmo sem jogar um nível.
         saveProgress(prefs, progress);
-        setContentView(new GameView(this, game));
+        gameView = new GameView(this, game);
+        setContentView(gameView);
         playGames.signIn();
         playGames.syncProgress(game);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (prefs != null && progress != null) {
+            saveProgress(prefs, progress);
+        }
+        if (gameView != null) {
+            gameView.onHostPause();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        hideSystemBars();
+        if (gameView != null) {
+            gameView.onHostResume();
+        }
     }
 
     private void saveProgress(SharedPreferences prefs, Progress progress) {

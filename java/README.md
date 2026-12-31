@@ -92,12 +92,10 @@ e publicar o Play Games na Play Console («Review and publish»).
 ## O que falta / próximos passos
 
 - Ícone da app com a Yang e gráfico de destaque para a loja
-  (hoje a app usa o ícone predefinido do Android).
+  (confirmar os recursos finais usados na build de release).
 - Música de fundo por cenário: feita (`core/Music.java` sintetiza um
   loop por cenário e para o menu; Android e PC tocam em repetição,
   com o volume guardado e mute respeitados).
-- Painel de volumes dentro do jogo (os volumes já são guardados
-  no progresso; falta o ecrã com sliders).
 - Publicar o Play Games (ver acima) e publicar a política
   de privacidade atualizada com a secção Play Games.
 - Teste fechado na Play Console: 12+ testadores durante 14 dias
