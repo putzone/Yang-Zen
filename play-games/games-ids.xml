@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Google Play game services IDs. Save this file as res/values/games-ids.xml in your project.-->
+<resources>
+  <!--app_id-->
+  <string name="app_id" translatable="false">851814241966</string>
+  <!--package_name-->
+  <string name="package_name" translatable="false">com.putzone.yangzen</string>
+  <!--achievement Primeiro salto-->
+  <string name="achievement_primeiro_salto" translatable="false">CgkIrq3XoOUYEAIQBg</string>
+  <!--achievement Patinhas no jardim-->
+  <string name="achievement_patinhas_no_jardim" translatable="false">CgkIrq3XoOUYEAIQDw</string>
+  <!--achievement Primeiro bloco completo-->
+  <string name="achievement_primeiro_bloco_completo" translatable="false">CgkIrq3XoOUYEAIQBw</string>
+  <!--achievement Meio caminho andado-->
+  <string name="achievement_meio_caminho_andado" translatable="false">CgkIrq3XoOUYEAIQEA</string>
+  <!--achievement Segundo bloco completo-->
+  <string name="achievement_segundo_bloco_completo" translatable="false">CgkIrq3XoOUYEAIQCg</string>
+  <!--achievement Quase lá Yang-->
+  <string name="achievement_quase_l_yang" translatable="false">CgkIrq3XoOUYEAIQCA</string>
+  <!--achievement Yang Zen-->
+  <string name="achievement_yang_zen" translatable="false">CgkIrq3XoOUYEAIQDQ</string>
+  <!--achievement Primeiro peixe-->
+  <string name="achievement_primeiro_peixe" translatable="false">CgkIrq3XoOUYEAIQEQ</string>
+  <!--achievement Cem peixes-->
+  <string name="achievement_cem_peixes" translatable="false">CgkIrq3XoOUYEAIQEw</string>
+  <!--achievement Banquete de peixes-->
+  <string name="achievement_banquete_de_peixes" translatable="false">CgkIrq3XoOUYEAIQAw</string>
+  <!--achievement Mil peixes-->
+  <string name="achievement_mil_peixes" translatable="false">CgkIrq3XoOUYEAIQCQ</string>
+  <!--achievement Nível limpo-->
+  <string name="achievement_nvel_limpo" translatable="false">CgkIrq3XoOUYEAIQAQ</string>
+  <!--achievement Bloco limpo-->
+  <string name="achievement_bloco_limpo" translatable="false">CgkIrq3XoOUYEAIQBA</string>
+  <!--achievement Três estrelas-->
+  <string name="achievement_trs_estrelas" translatable="false">CgkIrq3XoOUYEAIQAg</string>
+  <!--achievement Brilho constante-->
+  <string name="achievement_brilho_constante" translatable="false">CgkIrq3XoOUYEAIQFg</string>
+  <!--achievement Bloco perfeito-->
+  <string name="achievement_bloco_perfeito" translatable="false">CgkIrq3XoOUYEAIQEg</string>
+  <!--achievement Zen perfeito-->
+  <string name="achievement_zen_perfeito" translatable="false">CgkIrq3XoOUYEAIQFQ</string>
+  <!--achievement Salta-cães-->
+  <string name="achievement_saltaces" translatable="false">CgkIrq3XoOUYEAIQDA</string>
+  <!--achievement Sem molhar as patinhas-->
+  <string name="achievement_sem_molhar_as_patinhas" translatable="false">CgkIrq3XoOUYEAIQBQ</string>
+  <!--achievement Intacta-->
+  <string name="achievement_intacta" translatable="false">CgkIrq3XoOUYEAIQDg</string>
+  <!--achievement Sete vidas-->
+  <string name="achievement_sete_vidas" translatable="false">CgkIrq3XoOUYEAIQFw</string>
+  <!--achievement Mola zen-->
+  <string name="achievement_mola_zen" translatable="false">CgkIrq3XoOUYEAIQFA</string>
+  <!--achievement De volta ao jardim-->
+  <string name="achievement_de_volta_ao_jardim" translatable="false">CgkIrq3XoOUYEAIQCw</string>
+  <!--leaderboard Peixes apanhados-->
+  <string name="leaderboard_peixes_apanhados" translatable="false">CgkIrq3XoOUYEAIQGA</string>
+  <!--leaderboard Estrelas-->
+  <string name="leaderboard_estrelas" translatable="false">CgkIrq3XoOUYEAIQGQ</string>
+  <!--leaderboard Níveis completos-->
+  <string name="leaderboard_nveis_completos" translatable="false">CgkIrq3XoOUYEAIQGg</string>
+  <!--leaderboard Ponto-->
+  <string name="leaderboard_ponto" translatable="false">CgkIrq3XoOUYEAIQGw</string>
+</resources>

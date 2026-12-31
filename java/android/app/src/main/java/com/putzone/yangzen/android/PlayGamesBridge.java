@@ -43,37 +43,37 @@ public class PlayGamesBridge {
 
     static {
         // Conquistas de progresso nos níveis
-        ACHIEVEMENT_IDS.put("primeiro_salto", "TODO_primeiro_salto");
-        ACHIEVEMENT_IDS.put("patinhas_no_jardim", "TODO_patinhas_no_jardim");
-        ACHIEVEMENT_IDS.put("bloco_1_completo", "TODO_bloco_1_completo");
-        ACHIEVEMENT_IDS.put("meio_caminho", "TODO_meio_caminho");
-        ACHIEVEMENT_IDS.put("bloco_2_completo", "TODO_bloco_2_completo");
-        ACHIEVEMENT_IDS.put("quase_la", "TODO_quase_la");
-        ACHIEVEMENT_IDS.put("yang_zen_completo", "TODO_yang_zen_completo");
+        ACHIEVEMENT_IDS.put("primeiro_salto", "CgkIrq3XoOUYEAIQBg");
+        ACHIEVEMENT_IDS.put("patinhas_no_jardim", "CgkIrq3XoOUYEAIQDw");
+        ACHIEVEMENT_IDS.put("bloco_1_completo", "CgkIrq3XoOUYEAIQBw");
+        ACHIEVEMENT_IDS.put("meio_caminho", "CgkIrq3XoOUYEAIQEA");
+        ACHIEVEMENT_IDS.put("bloco_2_completo", "CgkIrq3XoOUYEAIQCg");
+        ACHIEVEMENT_IDS.put("quase_la", "CgkIrq3XoOUYEAIQCA");
+        ACHIEVEMENT_IDS.put("yang_zen_completo", "CgkIrq3XoOUYEAIQDQ");
         // Conquistas de peixes
-        ACHIEVEMENT_IDS.put("primeiro_peixe", "TODO_primeiro_peixe");
-        ACHIEVEMENT_IDS.put("cem_peixes", "TODO_cem_peixes");
-        ACHIEVEMENT_IDS.put("quinhentos_peixes", "TODO_quinhentos_peixes");
-        ACHIEVEMENT_IDS.put("mil_peixes", "TODO_mil_peixes");
-        ACHIEVEMENT_IDS.put("nivel_limpo", "TODO_nivel_limpo");
-        ACHIEVEMENT_IDS.put("bloco_limpo", "TODO_bloco_limpo");
+        ACHIEVEMENT_IDS.put("primeiro_peixe", "CgkIrq3XoOUYEAIQEQ");
+        ACHIEVEMENT_IDS.put("cem_peixes", "CgkIrq3XoOUYEAIQEw");
+        ACHIEVEMENT_IDS.put("quinhentos_peixes", "CgkIrq3XoOUYEAIQAw");
+        ACHIEVEMENT_IDS.put("mil_peixes", "CgkIrq3XoOUYEAIQCQ");
+        ACHIEVEMENT_IDS.put("nivel_limpo", "CgkIrq3XoOUYEAIQAQ");
+        ACHIEVEMENT_IDS.put("bloco_limpo", "CgkIrq3XoOUYEAIQBA");
         // Conquistas de estrelas e mestria
-        ACHIEVEMENT_IDS.put("tres_estrelas", "TODO_tres_estrelas");
-        ACHIEVEMENT_IDS.put("dez_vezes_tres", "TODO_dez_vezes_tres");
-        ACHIEVEMENT_IDS.put("bloco_perfeito", "TODO_bloco_perfeito");
-        ACHIEVEMENT_IDS.put("tudo_perfeito", "TODO_tudo_perfeito");
+        ACHIEVEMENT_IDS.put("tres_estrelas", "CgkIrq3XoOUYEAIQAg");
+        ACHIEVEMENT_IDS.put("dez_vezes_tres", "CgkIrq3XoOUYEAIQFg");
+        ACHIEVEMENT_IDS.put("bloco_perfeito", "CgkIrq3XoOUYEAIQEg");
+        ACHIEVEMENT_IDS.put("tudo_perfeito", "CgkIrq3XoOUYEAIQFQ");
         // Conquistas de estilo e desafios
-        ACHIEVEMENT_IDS.put("salta_caes", "TODO_salta_caes");
-        ACHIEVEMENT_IDS.put("sem_molhar", "TODO_sem_molhar");
-        ACHIEVEMENT_IDS.put("intacta", "TODO_intacta");
-        ACHIEVEMENT_IDS.put("sete_vidas", "TODO_sete_vidas");
-        ACHIEVEMENT_IDS.put("mola_zen", "TODO_mola_zen");
-        ACHIEVEMENT_IDS.put("regresso", "TODO_regresso");
+        ACHIEVEMENT_IDS.put("salta_caes", "CgkIrq3XoOUYEAIQDA");
+        ACHIEVEMENT_IDS.put("sem_molhar", "CgkIrq3XoOUYEAIQBQ");
+        ACHIEVEMENT_IDS.put("intacta", "CgkIrq3XoOUYEAIQDg");
+        ACHIEVEMENT_IDS.put("sete_vidas", "CgkIrq3XoOUYEAIQFw");
+        ACHIEVEMENT_IDS.put("mola_zen", "CgkIrq3XoOUYEAIQFA");
+        ACHIEVEMENT_IDS.put("regresso", "CgkIrq3XoOUYEAIQCw");
         // Tabelas de classificação
-        LEADERBOARD_IDS.put("peixes_totais", "TODO_peixes_totais");
-        LEADERBOARD_IDS.put("estrelas_totais", "TODO_estrelas_totais");
-        LEADERBOARD_IDS.put("niveis_completos", "TODO_niveis_completos");
-        LEADERBOARD_IDS.put("pontos_totais", "TODO_pontos_totais");
+        LEADERBOARD_IDS.put("peixes_totais", "CgkIrq3XoOUYEAIQGA");
+        LEADERBOARD_IDS.put("estrelas_totais", "CgkIrq3XoOUYEAIQGQ");
+        LEADERBOARD_IDS.put("niveis_completos", "CgkIrq3XoOUYEAIQGg");
+        LEADERBOARD_IDS.put("pontos_totais", "CgkIrq3XoOUYEAIQGw");
     }
 
     private final Activity activity;
