@@ -13,8 +13,8 @@ android {
         targetSdk 36
         // O versionCode tem de subir em cada upload para a Play Console,
         // mesmo que o versionName fique igual. O 5 já foi utilizado.
-        versionCode 7
-        versionName '1.0.6'
+        versionCode 8
+        versionName '1.0.7'
     }
 
     buildTypes {
