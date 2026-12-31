@@ -53,7 +53,7 @@ public class PhotoCapture {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 Uri uri = saveToGallery(activity, bitmap, name);
                 if (uri == null) return null;
-                if (share) shareImage(activity, uri);
+                if (share) shareImage(activity, uri, game);
                 return share ? "A partilhar a foto da Yang…"
                              : "Foto guardada na galeria (Pictures/YangZen)";
             }
@@ -94,12 +94,15 @@ public class PhotoCapture {
         return uri;
     }
 
-    private static void shareImage(Activity activity, Uri uri) {
+    private static void shareImage(Activity activity, Uri uri, Game game) {
         Intent intent = new Intent(Intent.ACTION_SEND);
         intent.setType("image/png");
         intent.putExtra(Intent.EXTRA_STREAM, uri);
+        String levelName = game.level != null ? game.level.name : "";
+        intent.putExtra(Intent.EXTRA_SUBJECT, "Yang Zen");
         intent.putExtra(Intent.EXTRA_TEXT,
-                "A Yang no Yang Zen! Um jogo PutZone. #YangZen #PutZone");
+                "A Yang no Yang Zen" + (levelName.isEmpty() ? "" : " — " + levelName)
+                        + "! Um jogo PutZone. #YangZen #PutZone");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         activity.startActivity(Intent.createChooser(intent, "Partilhar foto da Yang"));
     }

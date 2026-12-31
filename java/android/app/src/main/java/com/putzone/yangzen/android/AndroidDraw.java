@@ -10,6 +10,9 @@ import android.graphics.Typeface;
 
 import com.putzone.yangzen.core.Draw;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Implementação de Draw com Canvas/Paint do Android.
  * É o espelho do SwingDraw do PC: mesmas primitivas, outra biblioteca.
@@ -17,6 +20,10 @@ import com.putzone.yangzen.core.Draw;
 public class AndroidDraw implements Draw {
     private Canvas canvas;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // Cache de gradientes por (cores, altura): o céu/colinas pedem os
+    // mesmos degradês em todos os frames; sem isto criava-se um
+    // LinearGradient novo várias vezes por frame.
+    private final Map<String, LinearGradient> gradientCache = new HashMap<>();
     private final RectF rectF = new RectF();
     private final Path path = new Path();
 
@@ -92,10 +99,22 @@ public class AndroidDraw implements Draw {
 
     @Override public void verticalGradient(float x, float y, float w, float h,
                                            int topColor, int bottomColor) {
+        // O gradiente é vertical e relativo: criamos em (0,0)-(0,h) e
+        // deslocamos o canvas, para a cache servir qualquer posição.
+        String key = topColor + ":" + bottomColor + ":" + Math.round(h * 2f);
+        LinearGradient gradient = gradientCache.get(key);
+        if (gradient == null) {
+            if (gradientCache.size() > 64) gradientCache.clear();
+            gradient = new LinearGradient(0, 0, 0, h,
+                    topColor, bottomColor, Shader.TileMode.CLAMP);
+            gradientCache.put(key, gradient);
+        }
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(x, y, x, y + h,
-                topColor, bottomColor, Shader.TileMode.CLAMP));
-        canvas.drawRect(x, y, x + w, y + h, paint);
+        paint.setShader(gradient);
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.drawRect(0, 0, w, h, paint);
+        canvas.restore();
         paint.setShader(null);
     }
 }

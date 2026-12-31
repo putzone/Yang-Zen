@@ -7,6 +7,8 @@ import com.putzone.yangzen.core.Renderer;
 import javax.imageio.ImageIO;
 import java.awt.Desktop;
 import java.awt.Graphics2D;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,6 +42,19 @@ public class PhotoCapture {
             Files.createDirectories(dir);
             Path file = dir.resolve(name);
             ImageIO.write(image, "png", file.toFile());
+            if (share) {
+                // Texto de partilha pronto a colar onde a foto for enviada.
+                try {
+                    String levelName = game.level != null ? game.level.name : "";
+                    String text = "A Yang no Yang Zen"
+                            + (levelName.isEmpty() ? "" : " — " + levelName)
+                            + "! Um jogo PutZone. #YangZen #PutZone";
+                    Toolkit.getDefaultToolkit().getSystemClipboard()
+                            .setContents(new StringSelection(text), null);
+                } catch (Exception ignored) {
+                    // Sem área de transferência: a foto ficou guardada na mesma.
+                }
+            }
             if (share && Desktop.isDesktopSupported()) {
                 try {
                     Desktop.getDesktop().open(dir.toFile());
@@ -47,7 +62,7 @@ public class PhotoCapture {
                     // Sem explorador de ficheiros: a foto ficou guardada na mesma.
                 }
             }
-            return share ? "Foto guardada — pasta aberta para partilhares"
+            return share ? "Foto guardada — texto de partilha copiado"
                          : "Foto guardada em Pictures/YangZen";
         } catch (Exception e) {
             return null;

@@ -1,7 +1,11 @@
 package com.putzone.yangzen.android;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -36,6 +40,21 @@ public class MainActivity extends Activity {
             @Override public void onLevelCompleted(int levelIndex) {
                 saveProgress(prefs, progress);
                 playGames.syncProgress(game);
+            }
+            @Override public void onFishCaught() {
+                // Toque curto de vibração ao apanhar peixe (definição no jogo).
+                try {
+                    Vibrator vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                    if (vibrator == null || !vibrator.hasVibrator()) return;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator.vibrate(VibrationEffect.createOneShot(
+                                35, VibrationEffect.DEFAULT_AMPLITUDE));
+                    } else {
+                        vibrator.vibrate(35);
+                    }
+                } catch (Exception ignored) {
+                    // Sem vibração: o jogo continua na mesma.
+                }
             }
             @Override public boolean onShowAchievements() {
                 return playGames.showAchievements();

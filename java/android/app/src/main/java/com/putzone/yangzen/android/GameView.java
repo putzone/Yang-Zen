@@ -125,22 +125,72 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
         canvas.restore();
     }
 
+    // Ícones desenhados com primitivas: não dependem de glifos da fonte
+    // (setas/pausa em texto apareciam com caracteres estranhos).
+    private static final int ICON_LEFT = 0, ICON_RIGHT = 1, ICON_DOWN = 2,
+            ICON_JUMP = 3, ICON_PAUSE = 4;
+
     private void drawTouchButtons(Canvas canvas) {
-        drawButton(canvas, BTN_LEFT, "◀", input.left);
-        drawButton(canvas, BTN_RIGHT, "▶", input.right);
-        drawButton(canvas, BTN_DOWN, "▼", input.down);
-        drawButton(canvas, BTN_JUMP, "⤒", input.jumpHeld);
-        drawButton(canvas, BTN_PAUSE, "❚❚", false);
+        drawButton(canvas, BTN_LEFT, ICON_LEFT, input.left);
+        drawButton(canvas, BTN_RIGHT, ICON_RIGHT, input.right);
+        drawButton(canvas, BTN_DOWN, ICON_DOWN, input.down);
+        drawButton(canvas, BTN_JUMP, ICON_JUMP, input.jumpHeld);
+        drawButton(canvas, BTN_PAUSE, ICON_PAUSE, false);
     }
 
-    private void drawButton(Canvas canvas, float[] b, String label, boolean pressed) {
+    private void drawButton(Canvas canvas, float[] b, int icon, boolean pressed) {
+        float scale = game.progress.touchButtonScale;
+        float opacity = game.progress.touchButtonOpacity;
+        float r = b[2] * scale;
+        int fillAlpha = (int) (0xFF * opacity * (pressed ? 0.85f : 0.55f));
         buttonPaint.setStyle(Paint.Style.FILL);
-        buttonPaint.setColor(pressed ? 0x88FFFFFF : 0x441A1A2E);
-        canvas.drawCircle(b[0], b[1], b[2], buttonPaint);
-        buttonPaint.setColor(0xFFFFFFFF);
-        buttonPaint.setTextSize(b[2] * 0.72f);
-        buttonPaint.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(label, b[0], b[1] + b[2] * 0.26f, buttonPaint);
+        buttonPaint.setColor(pressed
+                ? (fillAlpha << 24) | 0xFFFFFF
+                : (fillAlpha << 24) | 0x1A1A2E);
+        canvas.drawCircle(b[0], b[1], r, buttonPaint);
+        int iconAlpha = (int) (0xFF * Math.max(0.45f, opacity));
+        buttonPaint.setColor((iconAlpha << 24) | 0xFFFFFF);
+        float s = r * 0.42f; // meio-tamanho do ícone
+        android.graphics.Path path = new android.graphics.Path();
+        switch (icon) {
+            case ICON_LEFT -> {
+                path.moveTo(b[0] + s * 0.7f, b[1] - s);
+                path.lineTo(b[0] - s * 0.8f, b[1]);
+                path.lineTo(b[0] + s * 0.7f, b[1] + s);
+                path.close();
+                canvas.drawPath(path, buttonPaint);
+            }
+            case ICON_RIGHT -> {
+                path.moveTo(b[0] - s * 0.7f, b[1] - s);
+                path.lineTo(b[0] + s * 0.8f, b[1]);
+                path.lineTo(b[0] - s * 0.7f, b[1] + s);
+                path.close();
+                canvas.drawPath(path, buttonPaint);
+            }
+            case ICON_DOWN -> {
+                path.moveTo(b[0] - s, b[1] - s * 0.7f);
+                path.lineTo(b[0] + s, b[1] - s * 0.7f);
+                path.lineTo(b[0], b[1] + s * 0.8f);
+                path.close();
+                canvas.drawPath(path, buttonPaint);
+            }
+            case ICON_JUMP -> { // seta para cima com haste
+                path.moveTo(b[0], b[1] - s);
+                path.lineTo(b[0] + s * 0.85f, b[1] - s * 0.1f);
+                path.lineTo(b[0] + s * 0.35f, b[1] - s * 0.1f);
+                path.lineTo(b[0] + s * 0.35f, b[1] + s);
+                path.lineTo(b[0] - s * 0.35f, b[1] + s);
+                path.lineTo(b[0] - s * 0.35f, b[1] - s * 0.1f);
+                path.lineTo(b[0] - s * 0.85f, b[1] - s * 0.1f);
+                path.close();
+                canvas.drawPath(path, buttonPaint);
+            }
+            default -> { // pausa: duas barrinhas
+                float w = s * 0.42f, gap = s * 0.34f;
+                canvas.drawRect(b[0] - gap - w, b[1] - s, b[0] - gap, b[1] + s, buttonPaint);
+                canvas.drawRect(b[0] + gap, b[1] - s, b[0] + gap + w, b[1] + s, buttonPaint);
+            }
+        }
     }
 
     @Override
@@ -203,10 +253,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
         return true;
     }
 
-    private static boolean inside(float x, float y, float[] button) {
+    private boolean inside(float x, float y, float[] button) {
         float dx = x - button[0];
         float dy = y - button[1];
-        float r = button[2] * 1.25f; // área de toque um pouco maior que o desenho
+        // Área de toque um pouco maior que o desenho, e acompanha o
+        // tamanho dos botões escolhido nas definições.
+        float r = button[2] * game.progress.touchButtonScale * 1.25f;
         return dx * dx + dy * dy <= r * r;
     }
 }

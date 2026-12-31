@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Vibração curta ao apanhar peixe (opcional, nas definições). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application
         android:label="Yang Zen"
         android:icon="@mipmap/ic_launcher"
