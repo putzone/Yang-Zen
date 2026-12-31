@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Yang Zen</string>
-    <!-- ID real do projeto Play Games (Play Console). -->
+    <!-- TODO: ID real do projeto Play Games (Play Console). Placeholder. -->
     <string name="play_games_app_id">851814241966</string>
 </resources>

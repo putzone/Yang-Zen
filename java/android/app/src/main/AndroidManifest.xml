@@ -7,7 +7,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
 
-        <!-- Play Games: ID do projeto, em strings.xml. -->
+        <!-- TODO Play Games: substituir pelo ID real do projeto Play Games
+             criado na Play Console (número com 12+ dígitos). -->
         <meta-data
             android:name="com.google.android.gms.games.APP_ID"
             android:value="@string/play_games_app_id" />

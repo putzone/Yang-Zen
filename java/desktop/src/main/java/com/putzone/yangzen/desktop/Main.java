@@ -20,9 +20,6 @@ public class Main {
     public static void main(String[] args) {
         Progress progress = loadProgress();
         Game game = new Game(progress);
-        // Gravar já: o construtor do Game atualizou ultimoDia, e a
-        // conquista «regresso» depende disso mesmo sem jogar um nível.
-        saveProgress(progress);
         game.listener = new Game.Listener() {
             @Override public void onProgressChanged() { saveProgress(progress); }
             @Override public void onLevelCompleted(int levelIndex) { saveProgress(progress); }

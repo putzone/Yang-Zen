@@ -15,17 +15,12 @@ import com.putzone.yangzen.core.Draw;
  * É o espelho do SwingDraw do PC: mesmas primitivas, outra biblioteca.
  */
 public class AndroidDraw implements Draw {
-    private Canvas canvas;
+    private final Canvas canvas;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rectF = new RectF();
     private final Path path = new Path();
 
     public AndroidDraw(Canvas canvas) {
-        this.canvas = canvas;
-    }
-
-    /** Reapontar para o canvas do frame atual, para reutilizar o objeto. */
-    public void setCanvas(Canvas canvas) {
         this.canvas = canvas;
     }
 
