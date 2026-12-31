@@ -26,7 +26,6 @@ public class Renderer {
     public static final float[] BLOCK_PREV_RECT = {24, 196, 44, 64};
     public static final float[] BLOCK_NEXT_RECT = {892, 196, 44, 64};
     // Painel de volume (sliders deslizáveis, como no Space).
-    public static final float[] SOUND_BTN_RECT = {884, 78, 60, 60};
     public static final float[] SETTINGS_PANEL_RECT = {280, 150, 400, 250};
     public static final float[] MUSIC_SLIDER_RECT = {330, 232, 300, 34};
     public static final float[] SOUND_SLIDER_RECT = {330, 302, 300, 34};
@@ -89,7 +88,6 @@ public class Renderer {
                 if (g.state == Game.State.VICTORY) drawVictory(g, d);
             }
         }
-        drawSoundButton(g, d);
         if (g.state == Game.State.MENU) { drawSettingsButton(g, d); drawPhotoButton(g, d); }
         if (g.settingsOpen) drawSettings(g, d);
         drawOverlays(g, d);
@@ -316,7 +314,7 @@ public class Renderer {
         // Botões Play Games, um de cada lado do Jogar.
         drawMenuButton(d, ACHIEVEMENTS_RECT, "★  Conquistas");
         drawMenuButton(d, LEADERBOARDS_RECT, "♛  Tabelas");
-        d.text("Setas escolhem · Enter joga · 📷 modo foto · ⚙ definições · ♪ volume", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
+        d.text("Setas escolhem · Enter joga · 📷 modo foto · ⚙ definições", Draw.WIDTH / 2f, 516f, 15f, ink, false, 1);
     }
 
     private static void drawLock(Draw d, float cx, float cy, float s) {
@@ -1450,13 +1448,6 @@ public class Renderer {
     }
 
     // ---------------- Painel de volume ----------------
-
-    private static void drawSoundButton(Game g, Draw d) {
-        float[] r = SOUND_BTN_RECT;
-        d.circle(r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] / 2f, 0xB31A1A2E);
-        d.text(g.progress.muted ? "✕" : "♪", r[0] + r[2] / 2f, r[1] + 36f, 26f,
-                g.progress.muted ? 0xFFFF6B9D : 0xFFFFFFFF, true, 1);
-    }
 
     private static void drawMenuButton(Draw d, float[] r, String label) {
         d.roundRect(r[0] + 3f, r[1] + 6f, r[2], r[3], r[3] / 2f, 0x44000000);

@@ -439,8 +439,7 @@ public class Game {
     /** Arrastar sliders de volume (rato ou dedo), coordenadas virtuais. */
     public boolean onPointerDown(float x, float y) {
         if (photoMode) return false; // sem botões de som/definições na foto
-        if (inside(x, y, Renderer.SOUND_BTN_RECT)
-                || (state == State.MENU && inside(x, y, Renderer.SETTINGS_BTN_RECT))) {
+        if (state == State.MENU && inside(x, y, Renderer.SETTINGS_BTN_RECT)) {
             settingsOpen = !settingsOpen;
             confirmResetProgress = false;
             soundEvents.add(SoundEvent.SELECT);
