@@ -26,7 +26,7 @@ public class Renderer {
     public static final float[] BLOCK_PREV_RECT = {24, 196, 44, 64};
     public static final float[] BLOCK_NEXT_RECT = {892, 196, 44, 64};
     // Painel de volume (sliders deslizáveis, como no Space).
-    public static final float[] SOUND_BTN_RECT = {896, 66, 52, 52};
+    public static final float[] SOUND_BTN_RECT = {884, 78, 60, 60};
     public static final float[] SETTINGS_PANEL_RECT = {280, 150, 400, 250};
     public static final float[] MUSIC_SLIDER_RECT = {330, 232, 300, 34};
     public static final float[] SOUND_SLIDER_RECT = {330, 302, 300, 34};

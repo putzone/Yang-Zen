@@ -11,8 +11,8 @@ android {
         applicationId 'com.putzone.yangzen'
         minSdk 24
         targetSdk 36
-        versionCode 4
-        versionName '1.0.3'
+        versionCode 5
+        versionName '1.0.4'
     }
 
     buildTypes {
@@ -36,3 +36,6 @@ dependencies {
     // quando o projeto Play Games for criado na Play Console.
     implementation 'com.google.android.gms:play-services-games-v2:22.1.0'
 }
+
+// Ficheiros fonte em UTF-8 (acentos e símbolos dos botões).
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

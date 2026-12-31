@@ -13,3 +13,6 @@ application {
 dependencies {
     implementation project(':core')
 }
+
+// Ficheiros fonte em UTF-8 (acentos e símbolos dos botões).
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
