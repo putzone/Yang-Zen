@@ -74,6 +74,79 @@ public class Game {
     public float speechTimer = 0f;
     public float invulnerableTimer = 0f;
 
+    // ---------------- Feedback visual (partículas e transições) ----------------
+    /** Partícula simples em coordenadas do mundo (só desenho, sem física do jogo). */
+    public static class Particle {
+        public float x, y, vx, vy, life, maxLife, size, gravity;
+        public int color;
+        public int shape; // 0 círculo, 1 faísca, 2 coração, 3 confete
+    }
+    public final List<Particle> particles = new ArrayList<>();
+    private int particleSeed = 1234567;
+    /** Escurecer suave ao entrar num nível / voltar ao menu (segundos restantes). */
+    public float fadeTimer = 0f;
+    /** Vinheta vermelha breve ao perder uma vida. */
+    public float hurtTimer = 0f;
+    /** Cartão de entrada do nível (nome a deslizar) no arranque. */
+    public float levelIntroTimer = 0f;
+    /** Pulso do tile selecionado no menu ao mudar de nível. */
+    public float selectTimer = 0f;
+
+    private float nextRand() {
+        particleSeed = particleSeed * 1103515245 + 12345;
+        return ((particleSeed >>> 9) & 0x7FFFFF) / (float) 0x800000;
+    }
+
+    /** Explosão curta de partículas; teto baixo para o telemóvel não sofrer. */
+    public void spawnBurst(float x, float y, int count, int[] colors,
+                           float speed, float life, float size, float gravity, int shape) {
+        for (int i = 0; i < count; i++) {
+            if (particles.size() >= 220) particles.remove(0);
+            Particle pt = new Particle();
+            double angle = nextRand() * Math.PI * 2.0;
+            float sp = speed * (0.35f + nextRand() * 0.85f);
+            pt.x = x; pt.y = y;
+            pt.vx = (float) Math.cos(angle) * sp;
+            pt.vy = (float) Math.sin(angle) * sp - speed * 0.35f;
+            pt.maxLife = pt.life = life * (0.6f + nextRand() * 0.7f);
+            pt.size = size * (0.6f + nextRand() * 0.8f);
+            pt.gravity = gravity;
+            pt.color = colors[(int) (nextRand() * colors.length) % colors.length];
+            pt.shape = shape;
+            particles.add(pt);
+        }
+    }
+
+    /** Poeirinha baixa (correr, aterrar, derrapar). */
+    public void spawnDust(float x, float y, int count, float spread) {
+        for (int i = 0; i < count; i++) {
+            if (particles.size() >= 220) particles.remove(0);
+            Particle pt = new Particle();
+            pt.x = x + (nextRand() - 0.5f) * spread;
+            pt.y = y - nextRand() * 4f;
+            pt.vx = (nextRand() - 0.5f) * 70f;
+            pt.vy = -18f - nextRand() * 38f;
+            pt.maxLife = pt.life = 0.35f + nextRand() * 0.3f;
+            pt.size = 3.5f + nextRand() * 4.5f;
+            pt.gravity = -60f; // sobe e dissipa
+            pt.color = 0xFFFFFFFF;
+            pt.shape = 0;
+            particles.add(pt);
+        }
+    }
+
+    private void updateParticles(float dt) {
+        for (int i = particles.size() - 1; i >= 0; i--) {
+            Particle pt = particles.get(i);
+            pt.life -= dt;
+            if (pt.life <= 0) { particles.remove(i); continue; }
+            pt.vy += pt.gravity * dt;
+            pt.vx *= Math.max(0f, 1f - dt * 1.6f);
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+        }
+    }
+
     // Estado da tentativa
     public int lives;
     public int fishCaught;
@@ -215,6 +288,7 @@ public class Game {
         if (menuSelected != index) {
             menuSelected = index;
             menuBlock = index / Progress.BLOCK_SIZE;
+            selectTimer = 0.35f;
             soundEvents.add(SoundEvent.SELECT);
         }
     }
@@ -264,6 +338,9 @@ public class Game {
         placeCatAt(respawnX);
         cameraX = 0f;
         photoMode = false;
+        particles.clear();
+        fadeTimer = 0.45f;
+        levelIntroTimer = 1.7f;
         state = State.PLAYING;
     }
 
@@ -300,6 +377,9 @@ public class Game {
             if (clean) totals.anyBlockClean = true;
         }
 
+        spawnBurst(catX + catW / 2f, catY - 30f, 46,
+                new int[]{0xFFFFC93C, 0xFFFF6B9D, 0xFF57A639, 0xFF4AA3DF, 0xFFFFFFFF},
+                230f, 1.15f, 5f, 340f, 3);
         soundEvents.add(SoundEvent.WIN);
         soundEvents.add(SoundEvent.MEOW_PURR);
         say("Mrrp!");
@@ -423,6 +503,11 @@ public class Game {
             return;
         }
         time += dt;
+        updateParticles(dt);
+        if (fadeTimer > 0) fadeTimer -= dt;
+        if (hurtTimer > 0) hurtTimer -= dt;
+        if (levelIntroTimer > 0) levelIntroTimer -= dt;
+        if (selectTimer > 0) selectTimer -= dt;
         if (toastTimer > 0) toastTimer -= dt;
         if (shakeTimer > 0) shakeTimer -= dt;
         if (speechTimer > 0) speechTimer -= dt;
@@ -439,7 +524,7 @@ public class Game {
                     }
                 } else {
                     if (input.pausePressed || input.confirmPressed) state = State.PLAYING;
-                    if (input.backPressed) state = State.MENU;
+                    if (input.backPressed) { state = State.MENU; fadeTimer = 0.35f; }
                 }
             }
             case LEVEL_COMPLETE -> {
@@ -451,14 +536,15 @@ public class Game {
                     menuSelected = Math.min(level.index + 1, Progress.TOTAL_LEVELS - 1);
                     menuBlock = menuSelected / Progress.BLOCK_SIZE;
                     state = State.MENU;
+                    fadeTimer = 0.35f;
                 }
             }
             case GAME_OVER -> {
                 if (input.confirmPressed) startLevel(level.index);
-                if (input.backPressed) state = State.MENU;
+                if (input.backPressed) { state = State.MENU; fadeTimer = 0.35f; }
             }
             case VICTORY -> {
-                if (input.confirmPressed || input.backPressed) state = State.MENU;
+                if (input.confirmPressed || input.backPressed) { state = State.MENU; fadeTimer = 0.35f; }
             }
         }
         input.clearPressed();
@@ -511,11 +597,16 @@ public class Game {
         if (onGround && Math.abs(velX) > 20f) {
             runPhase += dt * Math.abs(velX) * 0.045f;
             stepTimer -= dt * Math.abs(velX);
-            if (stepTimer <= 0) { stepTimer = 95f; soundEvents.add(SoundEvent.STEP); }
+            if (stepTimer <= 0) {
+                stepTimer = 95f;
+                soundEvents.add(SoundEvent.STEP);
+                if (Math.abs(velX) > 190f) spawnDust(catX + catW / 2f - facing * 16f, catY + catH, 2, 14f);
+            }
         }
         if (onGround && Math.abs(prevVelX) > 180f && Math.signum(velX) != Math.signum(prevVelX)
                 && Math.abs(velX) > 40f) {
             soundEvents.add(SoundEvent.SKID);
+            spawnDust(catX + catW / 2f, catY + catH, 6, 30f);
         }
         prevVelX = velX;
 
@@ -533,6 +624,7 @@ public class Game {
             jumpBufferTimer = 0f;
             jumpCutDone = false;
             squash = 0.35f;
+            spawnDust(catX + catW / 2f, catY + catH, 5, 34f);
             soundEvents.add(SoundEvent.JUMP);
         }
         // Salto variável: largar o botão a subir corta a subida.
@@ -567,6 +659,7 @@ public class Game {
                 catY = top - catH;
                 if (!wasGround && velY > 420f) {
                     squash = -0.3f;
+                    spawnDust(catX + catW / 2f, top, velY > 780f ? 12 : 7, 52f);
                     soundEvents.add(SoundEvent.LAND);
                     if (velY > 780f) say("Miau!");
                 }
@@ -633,6 +726,8 @@ public class Game {
                 fishComboTimer = 4f;
                 progress.fishLifetime++;
                 score += 50 + fishCombo * 10;
+                spawnBurst(fish.x, fish.y, 12,
+                        new int[]{0xFFFFC93C, 0xFFFF9F43, 0xFFFFFFFF}, 130f, 0.55f, 4f, 120f, 1);
                 soundEvents.add(SoundEvent.FISH);
                 soundEvents.add(SoundEvent.MEOW_HAPPY);
                 say("Mrrp!");
@@ -646,6 +741,8 @@ public class Game {
             lives++;
             progress.yarnsCollected++;
             score += 200;
+            spawnBurst(level.yarn.x, level.yarn.y, 16,
+                    new int[]{0xFFFF6B9D, 0xFFFF9EC4, 0xFFFFFFFF}, 110f, 0.9f, 6f, -70f, 2);
             soundEvents.add(SoundEvent.MEOW_PURR);
             say("Miau!");
             toast = "Vida extra! A Yang tem " + lives + " vidas";
@@ -659,6 +756,8 @@ public class Game {
                 respawnX = cp.x;
                 soundEvents.add(SoundEvent.CHECKPOINT);
                 soundEvents.add(SoundEvent.MEOW_PURR);
+                spawnBurst(cp.x + 20f, Level.GROUND_Y - 76f, 18,
+                        new int[]{0xFF57A639, 0xFFFFC93C, 0xFFFFFFFF}, 140f, 0.7f, 4f, 60f, 1);
                 toast = "Ponto de controlo!";
                 toastTimer = 1.6f;
             }
@@ -674,6 +773,8 @@ public class Game {
                 onGround = false;
                 jumpCutDone = true; // a mola manda: não cortar este salto
                 cushion.squash = 1f;
+                spawnBurst(cushion.x, Level.GROUND_Y - 26f, 10,
+                        new int[]{0xFFFF6B9D, 0xFFFF9EC4, 0xFFFFFFFF}, 120f, 0.5f, 4f, 160f, 0);
                 progress.cushionsUsed++;
                 soundEvents.add(SoundEvent.BOUNCE);
                 soundEvents.add(SoundEvent.MEOW_SURPRISE);
@@ -708,6 +809,8 @@ public class Game {
                 velY = -560f;
                 progress.dogsStomped++;
                 score += 100;
+                spawnBurst(dog.x + 26f, dog.y - 34f, 16,
+                        new int[]{0xFFFFC93C, 0xFFFFFFFF, 0xFFFF9F43}, 150f, 0.65f, 5f, 140f, 1);
                 soundEvents.add(SoundEvent.STOMP);
                 soundEvents.add(SoundEvent.MEOW_HAPPY);
                 say("Mrrp!");
@@ -720,6 +823,10 @@ public class Game {
     }
 
     private void loseLife(String cry) {
+        // Feedback antes do respawn: clarão vermelho + faíscas no sítio do dano.
+        hurtTimer = 0.55f;
+        spawnBurst(catX + catW / 2f, Math.min(catY + catH / 2f, Draw.HEIGHT - 30f), 18,
+                new int[]{0xFFFF5A5A, 0xFFFF9EC4, 0xFFFFFFFF}, 170f, 0.6f, 4.5f, 200f, 1);
         lives--;
         tookDamage = true;
         fishCombo = 0;
