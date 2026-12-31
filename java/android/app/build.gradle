@@ -13,15 +13,22 @@ android {
         targetSdk 36
         // O versionCode tem de subir em cada upload para a Play Console,
         // mesmo que o versionName fique igual. O 5 já foi utilizado.
-        versionCode 7
-        versionName '1.0.6'
+        versionCode 8
+        versionName '1.0.7'
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            // R8: reduz o AAB e ofusca o código. Gera o ficheiro de
+            // desocultação (mapping.txt) em app/build/outputs/mapping/
+            // — enviar esse ficheiro à Play Console em cada versão para
+            // os relatórios de falhas virem legíveis.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro'
             // A assinatura é configurada na Play Console / Android Studio
-            // com a chave de upload do Alexandre. Nunca guardar chaves aqui.
+            // com a chave de upload do Carlos. Nunca guardar chaves aqui.
         }
     }
 
