@@ -18,26 +18,18 @@ import java.util.Set;
 /**
  * Ponte para o Google Play Games (conquistas e tabelas), SDK v2.
  *
- * O QUE FALTA NA PLAY CONSOLE (conta do Alexandre):
- * 1. Criar o projeto Play Games Services e ligar a app Yang Zen.
- * 2. Pôr o ID numérico do projeto em res/values/strings.xml
- *    (play_games_app_id, hoje "TODO_PLAY_GAMES_APP_ID"). O manifesto já
- *    tem o meta-data com.google.android.gms.games.APP_ID a apontar para lá.
- * 3. Criar as 23 conquistas e as 4 tabelas de CONQUISTAS.md, primeiro
- *    como rascunho, e substituir cada "TODO_<chave>" abaixo pelo ID real
- *    que a consola gera (formato CgkI...), mantendo as chaves internas.
- * 4. Adicionar contas de teste e a impressão digital SHA-1 da chave de
- *    upload (e da chave de assinatura da Play) nas credenciais Android.
+ * Estado: projeto Play Games criado, ID real em res/values/strings.xml
+ * (play_games_app_id) e IDs reais das 23 conquistas e 4 tabelas abaixo,
+ * mapeados por chave interna (desde a 1.0.3). Falta testar no telemóvel
+ * e publicar na Play Console («Review and publish»).
  *
- * Enquanto o ID do projeto for placeholder, nada disto arranca: o jogo
- * funciona na mesma, só com progresso local. Com o ID real, o login é
- * automático e silencioso (o SDK v2 autentica ao inicializar); nunca
- * bloqueia o jogo e jogar sem login continua possível.
+ * O login é automático e silencioso (o SDK v2 autentica ao inicializar);
+ * nunca bloqueia o jogo e jogar sem login continua possível.
  */
 public class PlayGamesBridge {
     private static final String TAG = "YangZenPlayGames";
 
-    /** Chave interna -> ID real da Play Console. TODO: substituir os TODO_. */
+    /** Chave interna -> ID real da Play Console. */
     private static final Map<String, String> ACHIEVEMENT_IDS = new HashMap<>();
     private static final Map<String, String> LEADERBOARD_IDS = new HashMap<>();
 

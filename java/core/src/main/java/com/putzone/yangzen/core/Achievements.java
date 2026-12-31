@@ -8,7 +8,7 @@ import java.util.List;
  *
  * O núcleo sabe quais estão cumpridas a partir do Progress. No Android,
  * a ponte Play Games envia-as para a Google com os IDs reais da Play
- * Console (para já placeholders). No PC, servem de lista de objetivos.
+ * Console. No PC, servem de lista de objetivos.
  */
 public class Achievements {
 
@@ -82,15 +82,15 @@ public class Achievements {
             case "cem_peixes": return p.fishLifetime >= 100;
             case "quinhentos_peixes": return p.fishLifetime >= 500;
             case "mil_peixes": return p.fishLifetime >= 1000;
-            case "nivel_limpo": return totals.anyLevelClean;
-            case "bloco_limpo": return totals.anyBlockClean;
+            case "nivel_limpo": return p.nivelLimpo || totals.anyLevelClean;
+            case "bloco_limpo": return p.blocoLimpo || totals.anyBlockClean;
             case "tres_estrelas": return totals.threeStarLevels >= 1;
             case "dez_vezes_tres": return totals.threeStarLevels >= 10;
             case "bloco_perfeito": return totals.anyBlockPerfect;
             case "tudo_perfeito": return totals.threeStarLevels >= 30;
             case "salta_caes": return p.dogsStomped >= 25;
-            case "sem_molhar": return totals.anyLevelNoPuddle;
-            case "intacta": return totals.anyLevelNoDamage;
+            case "sem_molhar": return p.semMolhar || totals.anyLevelNoPuddle;
+            case "intacta": return p.intacta || totals.anyLevelNoDamage;
             case "sete_vidas": return p.yarnsCollected >= 1;
             case "mola_zen": return p.cushionsUsed >= 50;
             case "regresso": return p.firstPlayedDay > 0 && p.lastPlayedDay > p.firstPlayedDay;
@@ -123,6 +123,10 @@ public class Achievements {
         /** Calcula o que dá para saber só a partir do progresso guardado. */
         public static LevelTotals fromProgress(Progress p) {
             LevelTotals t = new LevelTotals();
+            t.anyLevelClean = p.nivelLimpo;
+            t.anyBlockClean = p.blocoLimpo;
+            t.anyLevelNoPuddle = p.semMolhar;
+            t.anyLevelNoDamage = p.intacta;
             for (int i = 0; i < Progress.TOTAL_LEVELS; i++) {
                 if (p.stars[i] >= 3) t.threeStarLevels++;
             }

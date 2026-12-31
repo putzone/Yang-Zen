@@ -81,18 +81,13 @@ para apps novas em 2026).
 O SDK Play Games Services v2 (22.1.0) já está integrado:
 `android/.../PlayGamesBridge.java` faz login automático silencioso,
 desbloqueia conquistas, regista passos incrementais e envia as 4
-tabelas, com as 23 conquistas de `../yang-zen-playstore/CONQUISTAS.md`
-mapeadas por chave interna. Os IDs ainda são placeholders `TODO_...`,
-por isso nada arranca até existirem os reais — o jogo funciona na
-mesma, só com progresso local. Falta, por ordem:
-
-1. Criar o projeto Play Games na Play Console e ligar a app.
-2. Pôr o ID numérico do projeto em `strings.xml` (`play_games_app_id`).
-3. Criar conquistas/tabelas (rascunho primeiro) e copiar os IDs
-   reais gerados (`CgkI...`) para `PlayGamesBridge`, um a um.
-4. Nas credenciais Android do projeto, adicionar o package
-   `com.putzone.yangzen` e as impressões digitais SHA-1 da chave de
-   upload e da chave de assinatura da Play; adicionar contas de teste.
+tabelas, com as 23 conquistas de `../CONQUISTAS.md`
+mapeadas por chave interna. Os IDs reais já estão no código
+(`PlayGamesBridge` e `play_games_app_id` em `strings.xml`), desde a
+1.0.3. Sem login, o jogo funciona na mesma, só com progresso local.
+Falta: testar no telemóvel, confirmar as credenciais Android
+(package + SHA-1 da chave de upload e da chave de assinatura da Play)
+e publicar o Play Games na Play Console («Review and publish»).
 
 ## O que falta / próximos passos
 
@@ -103,10 +98,10 @@ mesma, só com progresso local. Falta, por ordem:
   com o volume guardado e mute respeitados).
 - Painel de volumes dentro do jogo (os volumes já são guardados
   no progresso; falta o ecrã com sliders).
-- Pôr os IDs reais do Play Games (ver acima) e publicar a política
+- Publicar o Play Games (ver acima) e publicar a política
   de privacidade atualizada com a secção Play Games.
 - Teste fechado na Play Console: 12+ testadores durante 14 dias
-  antes de produção (ver `../yang-zen-playstore/PLANO.md`).
+  antes de produção (ver `../PLANO.md`).
 
 ## Notas de aprendizagem
 
@@ -131,5 +126,5 @@ mesma, só com progresso local. Falta, por ordem:
   para a galeria (Pictures/YangZen, sem permissões no Android 10+) ou
   para o seletor de partilha; no PC guarda PNG em ~/Pictures/YangZen.
 - **Play Games**: guia passo a passo em
-  `../yang-zen-playstore/play-games/GUIA-PLAY-GAMES.md`, com os ícones
+  `../play-games/GUIA-PLAY-GAMES.md`, com os ícones
   512×512 das 23 conquistas em `play-games/icones-conquistas/`.

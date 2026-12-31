@@ -32,6 +32,14 @@ public class Progress {
     public long firstPlayedDay = 0; // dias desde 1970
     public long lastPlayedDay = 0;
 
+    // Conquistas de uma só vez que não se deduzem dos outros contadores.
+    // Guardadas aqui para não se perderem ao fechar a app antes de
+    // sincronizar com o Play Games.
+    public boolean nivelLimpo = false;
+    public boolean blocoLimpo = false;
+    public boolean semMolhar = false;
+    public boolean intacta = false;
+
     /** Um nível está desbloqueado se for o primeiro ou o anterior estiver completo. */
     public boolean isUnlocked(int levelIndex) {
         return levelIndex == 0 || completed[levelIndex - 1];
@@ -90,6 +98,10 @@ public class Progress {
         yarnsCollected = 0;
         firstPlayedDay = 0;
         lastPlayedDay = 0;
+        nivelLimpo = false;
+        blocoLimpo = false;
+        semMolhar = false;
+        intacta = false;
     }
 
     /** Regista o resultado de um nível terminado. Devolve true se desbloqueou algo novo. */
@@ -123,41 +135,53 @@ public class Progress {
         sb.append("novelos ").append(yarnsCollected).append('\n');
         sb.append("primeiroDia ").append(firstPlayedDay).append('\n');
         sb.append("ultimoDia ").append(lastPlayedDay).append('\n');
+        sb.append("nivelLimpo ").append(nivelLimpo ? 1 : 0).append('\n');
+        sb.append("blocoLimpo ").append(blocoLimpo ? 1 : 0).append('\n');
+        sb.append("semMolhar ").append(semMolhar ? 1 : 0).append('\n');
+        sb.append("intacta ").append(intacta ? 1 : 0).append('\n');
         return sb.toString();
     }
 
-    /** Lê o texto gravado. Se estiver vazio ou estragado, devolve progresso novo. */
+    /**
+     * Lê o texto gravado, linha a linha. Uma linha estragada é ignorada
+     * sem apagar o resto do progresso; valores fora de intervalo são
+     * limitados. Texto vazio devolve progresso novo.
+     */
     public static Progress fromText(String text) {
         Progress p = new Progress();
         if (text == null || text.isEmpty()) return p;
-        try {
-            for (String line : text.split("\n")) {
-                String[] parts = line.trim().split("\\s+");
-                if (parts.length < 2) continue;
+        for (String line : text.split("\n")) {
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length < 2) continue;
+            try {
                 switch (parts[0]) {
                     case "nivel" -> {
                         int i = Integer.parseInt(parts[1]);
                         if (i >= 0 && i < TOTAL_LEVELS && parts.length >= 6) {
                             p.completed[i] = "1".equals(parts[2]);
-                            p.bestFish[i] = Integer.parseInt(parts[3]);
-                            p.stars[i] = Integer.parseInt(parts[4]);
-                            p.bestScore[i] = Integer.parseInt(parts[5]);
+                            p.bestFish[i] = Math.max(0, Integer.parseInt(parts[3]));
+                            p.stars[i] = Math.max(0, Math.min(3, Integer.parseInt(parts[4])));
+                            p.bestScore[i] = Math.max(0, Integer.parseInt(parts[5]));
                         }
                     }
                     case "musica" -> p.musicVolume = clamp01(Float.parseFloat(parts[1]));
                     case "sons" -> p.soundVolume = clamp01(Float.parseFloat(parts[1]));
                     case "silencio" -> p.muted = "1".equals(parts[1]);
-                    case "peixesTotal" -> p.fishLifetime = Integer.parseInt(parts[1]);
-                    case "caesPisados" -> p.dogsStomped = Integer.parseInt(parts[1]);
-                    case "almofadas" -> p.cushionsUsed = Integer.parseInt(parts[1]);
-                    case "novelos" -> p.yarnsCollected = Integer.parseInt(parts[1]);
-                    case "primeiroDia" -> p.firstPlayedDay = Long.parseLong(parts[1]);
-                    case "ultimoDia" -> p.lastPlayedDay = Long.parseLong(parts[1]);
+                    case "peixesTotal" -> p.fishLifetime = Math.max(0, Integer.parseInt(parts[1]));
+                    case "caesPisados" -> p.dogsStomped = Math.max(0, Integer.parseInt(parts[1]));
+                    case "almofadas" -> p.cushionsUsed = Math.max(0, Integer.parseInt(parts[1]));
+                    case "novelos" -> p.yarnsCollected = Math.max(0, Integer.parseInt(parts[1]));
+                    case "primeiroDia" -> p.firstPlayedDay = Math.max(0L, Long.parseLong(parts[1]));
+                    case "ultimoDia" -> p.lastPlayedDay = Math.max(0L, Long.parseLong(parts[1]));
+                    case "nivelLimpo" -> p.nivelLimpo = "1".equals(parts[1]);
+                    case "blocoLimpo" -> p.blocoLimpo = "1".equals(parts[1]);
+                    case "semMolhar" -> p.semMolhar = "1".equals(parts[1]);
+                    case "intacta" -> p.intacta = "1".equals(parts[1]);
                     default -> { /* linha desconhecida: ignorar */ }
                 }
+            } catch (RuntimeException e) {
+                // Linha estragada: ignorar só esta linha, manter o resto.
             }
-        } catch (RuntimeException e) {
-            return new Progress();
         }
         return p;
     }
