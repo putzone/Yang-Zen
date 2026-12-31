@@ -44,7 +44,19 @@ public class MainActivity extends Activity {
                 return playGames.showLeaderboards();
             }
             @Override public String onPhotoRequested(boolean share) {
-                return PhotoCapture.capture(MainActivity.this, game, share);
+                // Fora da thread principal: a captura é pesada e não pode
+                // bloquear os toques nos botões do modo foto.
+                new Thread(() -> {
+                    String message =
+                            PhotoCapture.capture(MainActivity.this, game, share);
+                    synchronized (game) {
+                        game.toast = message != null ? message
+                                : "Não foi possível guardar a foto.";
+                        game.toastTimer = 2.8f;
+                    }
+                }, "yang-zen-foto").start();
+                return share ? "A preparar a foto para partilhar…"
+                             : "A guardar a foto…";
             }
         };
 

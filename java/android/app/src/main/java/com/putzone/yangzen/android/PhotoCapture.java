@@ -36,11 +36,15 @@ public class PhotoCapture {
         Bitmap bitmap = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         canvas.scale(1920f / Draw.WIDTH, 1080f / Draw.HEIGHT);
-        game.photoCapture = true;
-        try {
-            Renderer.draw(game, new AndroidDraw(canvas));
-        } finally {
-            game.photoCapture = false;
+        // Só a renderização precisa do cadeado do jogo; gravar o PNG
+        // na galeria fica de fora para não bloquear desenho nem toques.
+        synchronized (game) {
+            game.photoCapture = true;
+            try {
+                Renderer.draw(game, new AndroidDraw(canvas));
+            } finally {
+                game.photoCapture = false;
+            }
         }
         String name = "yang-zen-"
                 + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date())

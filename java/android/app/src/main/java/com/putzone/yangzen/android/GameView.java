@@ -69,19 +69,25 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
             long now = System.nanoTime();
             float dt = (now - last) / 1_000_000_000f;
             last = now;
-            synchronized (game) {
-                game.update(dt, input);
-                drainSounds();
-                music.update(game.musicTrack(), game.musicVolume());
-                ambience.update(game.ambienceTrack(), game.ambienceVolume());
-            }
-            Canvas canvas = getHolder().lockCanvas();
-            if (canvas != null) {
-                try {
-                    drawFrame(canvas);
-                } finally {
-                    getHolder().unlockCanvasAndPost(canvas);
+            try {
+                synchronized (game) {
+                    game.update(dt, input);
+                    drainSounds();
+                    music.update(game.musicTrack(), game.musicVolume());
+                    ambience.update(game.ambienceTrack(), game.ambienceVolume());
                 }
+                Canvas canvas = getHolder().lockCanvas();
+                if (canvas != null) {
+                    try {
+                        drawFrame(canvas);
+                    } finally {
+                        getHolder().unlockCanvasAndPost(canvas);
+                    }
+                }
+            } catch (Exception e) {
+                // Um erro num frame não pode matar a thread e congelar
+                // o ecrã com os botões mortos. Registar e continuar.
+                android.util.Log.e("YangZen", "Erro no ciclo do jogo", e);
             }
             try {
                 Thread.sleep(8);
