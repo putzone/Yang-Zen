@@ -151,7 +151,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
             synchronized (game) {
                 if (game.photoMode) {
                     game.onTap(vx, vy);
-                } else if (game.settingsOpen || game.onPointerDown(vx, vy)) {
+                } else if (game.onPointerDown(vx, vy) || game.settingsOpen) {
+                    // onPointerDown primeiro: com as definições abertas, é
+                    // ele que apanha os sliders e começa o arrastar.
                     if (game.settingsOpen && game.state == Game.State.PLAYING) {
                         game.state = Game.State.PAUSED;
                     }
