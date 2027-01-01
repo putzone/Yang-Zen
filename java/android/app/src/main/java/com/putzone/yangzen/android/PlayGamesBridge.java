@@ -2,6 +2,7 @@ package com.putzone.yangzen.android;
 
 import android.app.Activity;
 import android.util.Log;
+import android.widget.Toast;
 
 import com.google.android.gms.games.PlayGames;
 import com.putzone.yangzen.R;
@@ -72,6 +73,7 @@ public class PlayGamesBridge {
     private final Set<String> sentUnlocks = new HashSet<>();
     private boolean initialized = false;
     private volatile boolean authenticated = false;
+    private boolean loginToastShown = false; // mostrar toast de falha só uma vez por sessão
     private Game pendingSync; // sincronizar quando o login silencioso terminar
 
     public PlayGamesBridge(Activity activity) {
@@ -116,6 +118,11 @@ public class PlayGamesBridge {
                                 && task.getResult() != null
                                 && task.getResult().isAuthenticated();
                         Log.i(TAG, "Play Games autenticado: " + authenticated);
+                        if (!authenticated && !loginToastShown) {
+                            loginToastShown = true;
+                            activity.runOnUiThread(() ->
+                                    Toast.makeText(activity, "Play Games indisponível — jogas offline", Toast.LENGTH_LONG).show());
+                        }
                         if (authenticated && pendingSync != null) {
                             Game game = pendingSync;
                             pendingSync = null;
@@ -175,10 +182,15 @@ public class PlayGamesBridge {
         String id = ACHIEVEMENT_IDS.get(key);
         if (!ready(id)) {
             Log.i(TAG, "Conquista cumprida (sem ID real/login ainda): " + key);
+            // Toast local mesmo sem Play Games
+            activity.runOnUiThread(() ->
+                    Toast.makeText(activity, "Conquista desbloqueada: " + key, Toast.LENGTH_LONG).show());
             return;
         }
         try {
             PlayGames.getAchievementsClient(activity).unlock(id);
+            activity.runOnUiThread(() ->
+                    Toast.makeText(activity, "Conquista desbloqueada: " + key, Toast.LENGTH_LONG).show());
         } catch (Exception e) {
             Log.w(TAG, "unlock falhou: " + e.getMessage());
         }

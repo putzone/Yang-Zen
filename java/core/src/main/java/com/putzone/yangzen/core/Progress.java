@@ -19,10 +19,16 @@ public class Progress {
     public final int[] bestFish = new int[TOTAL_LEVELS];
     public final int[] stars = new int[TOTAL_LEVELS];
     public final int[] bestScore = new int[TOTAL_LEVELS];
+    /** Melhor tempo do nível, em centésimos de segundo (0 = sem registo). */
+    public final int[] bestTime = new int[TOTAL_LEVELS];
+    /** Se o novelo foi apanhado na melhor corrida do nível. */
+    public final boolean[] bestYarn = new boolean[TOTAL_LEVELS];
 
     public float musicVolume = 1.0f; // 0.0 a 1.0
     public float soundVolume = 1.0f;
     public boolean muted = false;
+    public boolean vibrationEnabled = true; // vibração nos botões táteis
+    public boolean assistEnabled = true;    // coyote time + jump buffer (ajuda de salto)
 
     // Contadores acumulados para conquistas.
     public int fishLifetime = 0;
@@ -86,12 +92,20 @@ public class Progress {
         return n;
     }
 
+    public int totalBestTime() {
+        int n = 0;
+        for (int t : bestTime) n += t;
+        return n;
+    }
+
     /** Apaga níveis, estrelas, pontos e contadores; mantém os volumes. */
     public void resetProgress() {
         java.util.Arrays.fill(completed, false);
         java.util.Arrays.fill(bestFish, 0);
         java.util.Arrays.fill(stars, 0);
         java.util.Arrays.fill(bestScore, 0);
+        java.util.Arrays.fill(bestTime, 0);
+        java.util.Arrays.fill(bestYarn, false);
         fishLifetime = 0;
         dogsStomped = 0;
         cushionsUsed = 0;
@@ -105,12 +119,15 @@ public class Progress {
     }
 
     /** Regista o resultado de um nível terminado. Devolve true se desbloqueou algo novo. */
-    public boolean recordLevelResult(int levelIndex, int fish, int levelStars, int score) {
+    public boolean recordLevelResult(int levelIndex, int fish, int levelStars, int score, int timeCents) {
         boolean wasCompleted = completed[levelIndex];
         completed[levelIndex] = true;
         if (fish > bestFish[levelIndex]) bestFish[levelIndex] = fish;
         if (levelStars > stars[levelIndex]) stars[levelIndex] = levelStars;
         if (score > bestScore[levelIndex]) bestScore[levelIndex] = score;
+        if (timeCents > 0 && (bestTime[levelIndex] == 0 || timeCents < bestTime[levelIndex])) {
+            bestTime[levelIndex] = timeCents;
+        }
         return !wasCompleted;
     }
 
@@ -129,6 +146,11 @@ public class Progress {
         sb.append("musica ").append(musicVolume).append('\n');
         sb.append("sons ").append(soundVolume).append('\n');
         sb.append("silencio ").append(muted ? 1 : 0).append('\n');
+        sb.append("vibracao ").append(vibrationEnabled ? 1 : 0).append('\n');
+        sb.append("ajuda ").append(assistEnabled ? 1 : 0).append('\n');
+        for (int i = 0; i < TOTAL_LEVELS; i++) {
+            sb.append("novelo ").append(i).append(' ').append(bestYarn[i] ? 1 : 0).append('\n');
+        }
         sb.append("peixesTotal ").append(fishLifetime).append('\n');
         sb.append("caesPisados ").append(dogsStomped).append('\n');
         sb.append("almofadas ").append(cushionsUsed).append('\n');
@@ -139,6 +161,9 @@ public class Progress {
         sb.append("blocoLimpo ").append(blocoLimpo ? 1 : 0).append('\n');
         sb.append("semMolhar ").append(semMolhar ? 1 : 0).append('\n');
         sb.append("intacta ").append(intacta ? 1 : 0).append('\n');
+        for (int i = 0; i < TOTAL_LEVELS; i++) {
+            sb.append("tempo ").append(i).append(' ').append(bestTime[i]).append('\n');
+        }
         return sb.toString();
     }
 
@@ -167,6 +192,14 @@ public class Progress {
                     case "musica" -> p.musicVolume = clamp01(Float.parseFloat(parts[1]));
                     case "sons" -> p.soundVolume = clamp01(Float.parseFloat(parts[1]));
                     case "silencio" -> p.muted = "1".equals(parts[1]);
+                    case "vibracao" -> p.vibrationEnabled = "1".equals(parts[1]);
+                    case "ajuda" -> p.assistEnabled = "1".equals(parts[1]);
+                    case "novelo" -> {
+                        int i = Integer.parseInt(parts[1]);
+                        if (i >= 0 && i < TOTAL_LEVELS && parts.length >= 3) {
+                            p.bestYarn[i] = "1".equals(parts[2]);
+                        }
+                    }
                     case "peixesTotal" -> p.fishLifetime = Math.max(0, Integer.parseInt(parts[1]));
                     case "caesPisados" -> p.dogsStomped = Math.max(0, Integer.parseInt(parts[1]));
                     case "almofadas" -> p.cushionsUsed = Math.max(0, Integer.parseInt(parts[1]));
@@ -177,10 +210,22 @@ public class Progress {
                     case "blocoLimpo" -> p.blocoLimpo = "1".equals(parts[1]);
                     case "semMolhar" -> p.semMolhar = "1".equals(parts[1]);
                     case "intacta" -> p.intacta = "1".equals(parts[1]);
+                    case "tempo" -> {
+                        int i = Integer.parseInt(parts[1]);
+                        if (i >= 0 && i < TOTAL_LEVELS && parts.length >= 3) {
+                            p.bestTime[i] = Math.max(0, Integer.parseInt(parts[2]));
+                        }
+                    }
                     default -> { /* linha desconhecida: ignorar */ }
                 }
             } catch (RuntimeException e) {
                 // Linha estragada: ignorar só esta linha, manter o resto.
+            }
+        }
+        // Verificar níveis completados sem bestTime registado (saves antigos).
+        for (int i = 0; i < TOTAL_LEVELS; i++) {
+            if (p.completed[i] && p.bestTime[i] == 0) {
+                System.err.println("Progress: nível " + i + " completado mas bestTime=0 (save antigo?)");
             }
         }
         return p;

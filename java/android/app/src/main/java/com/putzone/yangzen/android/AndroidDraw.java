@@ -98,4 +98,8 @@ public class AndroidDraw implements Draw {
         canvas.drawRect(x, y, x + w, y + h, paint);
         paint.setShader(null);
     }
+
+    @Override public void save() { canvas.save(); }
+    @Override public void restore() { canvas.restore(); }
+    @Override public void translate(float x, float y) { canvas.translate(x, y); }
 }

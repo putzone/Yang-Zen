@@ -24,10 +24,10 @@ public class LevelGenerator {
 
         // Parâmetros de dificuldade conforme a posição no bloco.
         int segments = 9 + p / 4;                    // troços de chão: 9..11
-        float gapMax = 110 + p * 4.5f;               // buracos: 110..150
+        float gapMax = 105 + p * 4.5f;               // buracos: 105..150 (um pouco menor no início)
         float platformW = 152 - p * 4.5f;            // plataformas: 152..112
         int dogCount = 5 + p / 2;                    // cães: 5..9
-        float dogSpeed = 68 + p * 8f;                // velocidade: 68..140
+        float dogSpeed = 64 + p * 7f;                // velocidade: 64..127 (arranque mais suave)
         int puddleCount = 5 + p / 2;                 // poças: 5..9
         float puddleW = 88 + p * 3.8f;               // largura: 88..122
         int movingCount = p < 3 ? 0 : (p - 1) / 2;   // plataformas móveis: 0..4
@@ -57,6 +57,12 @@ public class LevelGenerator {
             float px = groundStarts[s] + 120f + rng.nextFloat() * 260f;
             float py = Level.GROUND_Y - 120f - rng.nextFloat() * 60f;
             Level.Platform plat = new Level.Platform(px, py, platformW, 22f, false);
+            // Plataformas desmoronáveis: só nos níveis difíceis de cada bloco (p >= 6),
+            // caem ~0.6s depois de pisadas. Nunca são móveis.
+            if (p >= 6 && !plat.moving && rng.nextFloat() < 0.35f) {
+                plat.crumbling = true;
+                plat.crumbleTimer = 0.6f; // tempo total até cair, reiniciado ao pisar
+            }
             if (movingCount > 0 && s % 3 == 0) {
                 plat.moving = true;
                 plat.moveRange = 90f + p * 6f;

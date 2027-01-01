@@ -63,6 +63,10 @@ public class Level {
         public float baseX;         // posição inicial (para o vaivém)
         public float phase;         // fase inicial do vaivém
         public float dx;            // quanto se mexeu neste instante (para levar a Yang)
+        public boolean crumbling;   // desmorona quando pisada (só plataformas flutuantes)
+        public float crumbleTimer;  // tempo restante antes de cair (segundos)
+        public boolean crumblingActive; // já começou a desmoronar (piscar)
+        public boolean fallen;      // já caiu (não colide nem se desenha)
 
         public Platform(float x, float y, float w, float h, boolean ground) {
             this.x = x; this.y = y; this.w = w; this.h = h; this.ground = ground;
@@ -84,6 +88,7 @@ public class Level {
         public boolean stomped;
         public float stompTimer;    // tempo até voltar a levantar-se
         public boolean hissed;      // a Yang já bufou para este cão?
+        public float hissCooldown;  // cooldown temporal para não bufar repetidamente
         public Dog(float x, float minX, float maxX, float speed) {
             this.x = x; this.y = GROUND_Y; this.minX = minX; this.maxX = maxX; this.speed = speed;
         }

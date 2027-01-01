@@ -40,10 +40,12 @@ public class Renderer {
     public static final float[] FULL_MUSIC_SLIDER_RECT = {330, 150, 300, 34};
     public static final float[] FULL_SOUND_SLIDER_RECT = {330, 218, 300, 34};
     public static final float[] FULL_MUTE_RECT = {330, 272, 300, 42};
-    public static final float[] RESET_PROGRESS_RECT = {330, 326, 300, 42};
-    public static final float[] CONFIRM_RESET_RECT = {330, 326, 145, 42};
-    public static final float[] CANCEL_RESET_RECT = {485, 326, 145, 42};
-    public static final float[] FULL_SETTINGS_CLOSE_RECT = {405, 430, 150, 42};
+    public static final float[] FULL_VIBRATION_RECT = {330, 326, 300, 42};
+    public static final float[] FULL_ASSIST_RECT = {330, 380, 300, 42};
+    public static final float[] RESET_PROGRESS_RECT = {330, 434, 300, 42};
+    public static final float[] CONFIRM_RESET_RECT = {330, 434, 145, 42};
+    public static final float[] CANCEL_RESET_RECT = {485, 434, 145, 42};
+    public static final float[] FULL_SETTINGS_CLOSE_RECT = {405, 480, 150, 42};
     // Modo foto: botão no menu, botão na pausa e barra de ações da foto.
     public static final float[] PHOTO_BTN_RECT = {768, 66, 52, 52};
     public static final float[] PHOTO_PAUSE_RECT = {360, 448, 240, 46};
@@ -284,6 +286,10 @@ public class Renderer {
                 d.roundRect(x + s / 2f - 26f, y + 4f, 52f, 20f, 10f, 0xAA1A1A2E);
                 d.text("★".repeat(Math.max(1, g.progress.stars[index])),
                         x + s / 2f, y + 19f, 14f, 0xFFFFC93C, true, 1);
+                // Indicador de novelo apanhado na melhor corrida
+                if (g.progress.bestYarn[index]) {
+                    d.text("🧶", x + s / 2f + 28f, y + 19f, 14f, 0xFFFF9EC4, true, 0);
+                }
             }
         }
 
@@ -771,8 +777,17 @@ public class Renderer {
     private static void drawLevel(Game g, Draw d) {
         Level level = g.level;
         Themes.Theme theme = Themes.ALL[level.theme];
-        drawBackground(d, theme, level.theme, g.cameraX, g.time);
         float cam = g.cameraX;
+        float shakeX = 0f;
+        float shakeY = 0f;
+        if (g.shakeTimer > 0 && g.shakeLevel < 0) {
+            float k = Math.min(1f, g.shakeTimer / 0.22f);
+            shakeX = (float) Math.sin(g.time * 90f) * 7f * k;
+            shakeY = (float) Math.cos(g.time * 110f) * 4f * k;
+        }
+        d.save();
+        if (shakeX != 0f || shakeY != 0f) d.translate(shakeX, shakeY);
+        drawBackground(d, theme, level.theme, cam, g.time);
 
         // Plataformas e chão.
         for (Level.Platform p : level.platforms) {
@@ -889,7 +904,9 @@ public class Renderer {
         boolean blink = g.invulnerableTimer > 0 && ((int) (g.time * 12f) % 2 == 0)
                 && g.state == Game.State.PLAYING;
         if (!blink) {
-            float cx = g.catX - cam + g.catW / 2f;
+            // Pequeno tremor de susto logo apos perder vida (feedback claro mas suave).
+            float hurtJitter = g.hurtTimer > 0 ? (float) Math.sin(g.time * 70f) * 2.2f * Math.min(1f, g.hurtTimer / 0.35f) : 0f;
+            float cx = g.catX - cam + g.catW / 2f + hurtJitter;
             float feetY = g.catY + g.catH;
             // Sombra dinâmica: encolhe e clareia quando a Yang sobe.
             float groundBelow = groundBelow(g);
@@ -916,6 +933,7 @@ public class Renderer {
         }
         drawParticles(g, d);
         drawForeground(d, theme, level.theme, cam, g.time);
+        d.restore();
     }
 
     /** Y da plataforma mais alta por baixo da Yang (para a sombra). */
@@ -935,6 +953,7 @@ public class Renderer {
 
     private static void drawPlatform(Draw d, Themes.Theme theme, int themeIndex,
                                      Level.Platform p, float x, float time) {
+        if (p.fallen) return; // plataforma desmoronada desaparece
         boolean wooden = !p.ground;
         float depth = wooden ? 15f : 20f;      // espessura 3D (para trás e para cima)
         float lift = depth * 0.62f;
@@ -945,6 +964,21 @@ public class Renderer {
         }
         int body = wooden ? 0xFF8A5A33 : theme.ground;
         int bodyDark = mix(body, 0xFF000000, 0.28f);
+        // Plataforma desmoronando: pisca entre amarelo e branco, com rachaduras.
+        if (p.crumbling && p.crumblingActive && !p.fallen) {
+            float k = 1f - Math.min(1f, p.crumbleTimer / 0.6f); // 0 → 1 à medida que cai
+            boolean blink = ((int) (time * 20f) % 2 == 0) || k > 0.7f;
+            if (blink) {
+                body = 0xFFFFD966; // amarelo claro ao desmoronar
+                bodyDark = 0xFFFFB347;
+            }
+            // Rachaduras na superfície, a alargar perto do fim.
+            for (int c = 0; c < 3; c++) {
+                float cx = x + 14f + c * (p.w - 28f) / 2f;
+                float cy = p.y + 10f + k * 10f;
+                d.line(cx, cy, cx + 16f * k, cy + 6f * k, 2.2f, 0xFF4A3423);
+            }
+        }
         // Face lateral direita (a mais escura) — dá o volume.
         d.triangle(x + p.w, p.y, x + p.w + depth, p.y - lift, x + p.w + depth, p.y - lift + p.h, bodyDark);
         d.triangle(x + p.w, p.y, x + p.w, p.y + p.h, x + p.w + depth, p.y - lift + p.h, bodyDark);
@@ -1343,6 +1377,11 @@ public class Renderer {
         }
         drawFish(d, 152, 35, g.time * 0.7f);
         d.text(g.fishCaught + "/" + g.level.fish.size(), 182, 44, 20f, 0xFFFFFFFF, true, 0);
+        if (g.fishCombo >= 2 && g.fishComboTimer > 0f) {
+            float pop = 1f + 0.12f * (float) Math.sin(g.time * 10f);
+            int a = (int) (0xFF * Math.min(1f, g.fishComboTimer / 0.35f));
+            d.text("x" + g.fishCombo, 232, 42, 16f * pop, (a << 24) | 0x00FFC93C, true, 1);
+        }
         d.text(String.valueOf(g.score), 302, 44, 20f, 0xFFFFC93C, true, 2);
         // Pílula direita: nível.
         String label = "Nível " + (g.level.index + 1) + " · " + g.level.name;
@@ -1350,6 +1389,13 @@ public class Renderer {
         d.roundRect(Draw.WIDTH - 318, 12, 304, 46, 23f, 0xB31A1A2E);
         d.roundRect(Draw.WIDTH - 312, 15, 292, 16, 8f, 0x22FFFFFF);
         d.text(label, Draw.WIDTH - 166, 44, 18f, 0xFFFFFFFF, true, 1);
+        // Tempo do nível (canto direito, abaixo do nome) — com centésimos.
+        int totalCents = (int) (g.levelTimer * 100f);
+        int m = totalCents / 6000;
+        int s = (totalCents % 6000) / 100;
+        int cs = totalCents % 100;
+        String t = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s + "." + (cs < 10 ? "0" : "") + cs;
+        d.text("⏱ " + t, Draw.WIDTH - 30, 64, 18f, 0xFFFFFFFF, true, 2);
         // Barra de progresso até à casinha, ao centro.
         float prog = Math.max(0f, Math.min(1f, g.catX / Math.max(1f, g.level.goalX)));
         float bw = 220f, bx = Draw.WIDTH / 2f - bw / 2f;
@@ -1371,10 +1417,13 @@ public class Renderer {
         d.text(title, Draw.WIDTH / 2f, 196f, 32f, 0xFFFFFFFF, true, 1);
         float y = 238f;
         for (String line : lines) {
-            int size = line.contains("★") ? 34 : 20;
-            d.text(line, Draw.WIDTH / 2f, y, size, line.contains("★") ? 0xFFFFC93C : 0xFFE8E8F2,
-                    line.contains("★"), 1);
-            y += line.contains("★") ? 42f : 34f;
+            if (line == null || line.isEmpty()) continue;
+            boolean stars = line.indexOf((char)0x2605) >= 0;
+            boolean record = line.startsWith("Novo recorde");
+            int size = stars ? 34 : 20;
+            int color = stars ? 0xFFFFC93C : (record ? 0xFF7DFFB2 : 0xFFE8E8F2);
+            d.text(line, Draw.WIDTH / 2f, y, size, color, stars || record, 1);
+            y += stars ? 42f : 34f;
         }
         float pulse = 1f + (float) Math.sin(g.time * 3.5f) * 0.02f;
         float bw = 220f * pulse, bh = 48f * pulse;
@@ -1423,11 +1472,27 @@ public class Renderer {
             int[] cols = {0xFFFF6B9D, 0xFFFFC93C, 0xFF6BB8FF, 0xFF7DFFB2};
             d.rect(x, y, 8f, 4f + (float) Math.abs(Math.sin(g.time * 5f + i)) * 6f, cols[i % 4]);
         }
+        int totalCents = (int) (g.levelTimer * 100f);
+        int m = totalCents / 6000;
+        int s = (totalCents % 6000) / 100;
+        int cs = totalCents % 100;
+        String t = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s + "." + (cs < 10 ? "0" : "") + cs;
+        String ptsLine = "Peixes: " + g.fishCaught + "/" + g.level.fish.size()
+                + " · Pontos: " + g.score + " · Tempo: " + t;
+        int prevBest = g.progress.bestTime[g.level.index];
+        String bestLine = "";
+        if (prevBest > 0) {
+            int pm = prevBest / 6000;
+            int ps = (prevBest % 6000) / 100;
+            int pcs = prevBest % 100;
+            bestLine = "Melhor tempo: " + (pm < 10 ? "0" : "") + pm + ":" + (ps < 10 ? "0" : "") + ps + "." + (pcs < 10 ? "0" : "") + pcs;
+        }
         panel(d, g, "A Yang chegou à casinha!", new String[]{
             "★".repeat(g.lastStars) + "☆".repeat(3 - g.lastStars),
-            "Peixes: " + g.fishCaught + "/" + g.level.fish.size()
-                    + " · Pontos: " + g.score,
+            ptsLine,
+            bestLine.isEmpty() ? null : bestLine,
             unlock,
+            g.lastNewRecord ? "Novo recorde!" : "",
         }, "Nível seguinte");
     }
 
@@ -1439,11 +1504,17 @@ public class Renderer {
     }
 
     private static void drawVictory(Game g, Draw d) {
+        int totalTime = g.progress.totalBestTime();
+        int m = totalTime / 6000;
+        int s = (totalTime % 6000) / 100;
+        int cs = totalTime % 100;
+        String timeStr = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s + "." + (cs < 10 ? "0" : "") + cs;
         panel(d, g, "Yang Zen completo!", new String[]{
             "★★★",
             "A Yang terminou os 30 níveis e chegou a casa.",
             "Estrelas: " + g.progress.totalStars() + "/90"
-                    + " · Peixes: " + g.progress.totalBestFish(),
+                    + " · Peixes: " + g.progress.totalBestFish()
+                    + " · Tempo total: " + timeStr,
         }, "Voltar ao menu");
     }
 
@@ -1491,6 +1562,18 @@ public class Renderer {
         d.text("⚙  Definições", Draw.WIDTH / 2f, p[1] + 48f, 30f, 0xFFFFFFFF, true, 1);
         drawSlider(d, "Música", FULL_MUSIC_SLIDER_RECT, g.progress.musicVolume, g.progress.muted);
         drawSlider(d, "Sons", FULL_SOUND_SLIDER_RECT, g.progress.soundVolume, g.progress.muted);
+
+        // Vibração toggle
+        float[] v = FULL_VIBRATION_RECT;
+        d.roundRect(v[0], v[1], v[2], v[3], v[3] / 2f, g.progress.vibrationEnabled ? 0xFF57A639 : 0x33FFFFFF);
+        d.text(g.progress.vibrationEnabled ? "Vibração: ligada" : "Vibração: desligada",
+                v[0] + v[2] / 2f, v[1] + 28f, 18f, 0xFFFFFFFF, true, 1);
+
+        // Ajuda de salto (coyote + jump buffer) toggle
+        float[] a = FULL_ASSIST_RECT;
+        d.roundRect(a[0], a[1], a[2], a[3], a[3] / 2f, g.progress.assistEnabled ? 0xFF57A639 : 0x33FFFFFF);
+        d.text(g.progress.assistEnabled ? "Ajuda de salto: ligada" : "Ajuda de salto: desligada",
+                a[0] + a[2] / 2f, a[1] + 28f, 18f, 0xFFFFFFFF, true, 1);
 
         float[] m = FULL_MUTE_RECT;
         if (g.confirmResetProgress) {

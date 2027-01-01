@@ -69,6 +69,20 @@ public class MusicPlayer {
         playing = false;
     }
 
+    public synchronized void pause() {
+        if (track != null && playing) {
+            try { track.pause(); } catch (Exception ignored) { }
+            playing = false;
+        }
+    }
+
+    public synchronized void resume() {
+        if (track != null && !playing && currentVolume > 0f) {
+            try { track.play(); } catch (Exception ignored) { }
+            playing = true;
+        }
+    }
+
     public synchronized void stop() {
         stopTrack();
         currentId = Integer.MIN_VALUE;

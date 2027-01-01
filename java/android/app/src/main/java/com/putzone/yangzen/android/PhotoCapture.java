@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.widget.Toast;
 
 import com.putzone.yangzen.core.Draw;
 import com.putzone.yangzen.core.Game;
@@ -16,6 +17,7 @@ import com.putzone.yangzen.core.Renderer;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -48,20 +50,22 @@ public class PhotoCapture {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 Uri uri = saveToGallery(activity, bitmap, name);
-                if (uri == null) return null;
+                if (uri == null) throw new IOException("saveToGallery returned null");
                 if (share) shareImage(activity, uri);
                 return share ? "A partilhar a foto da Yang…"
                              : "Foto guardada na galeria (Pictures/YangZen)";
             }
             File dir = activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-            if (dir == null) return null;
+            if (dir == null) throw new IOException("External files dir not available");
             File file = new File(dir, name);
             try (OutputStream out = new FileOutputStream(file)) {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
             }
             return "Foto guardada na pasta da app";
         } catch (Exception e) {
-            return null;
+            activity.runOnUiThread(() ->
+                    Toast.makeText(activity, "Não foi possível guardar a foto", Toast.LENGTH_LONG).show());
+            return "Erro ao guardar foto";
         } finally {
             bitmap.recycle();
         }

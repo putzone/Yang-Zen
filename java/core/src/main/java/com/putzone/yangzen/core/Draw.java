@@ -26,4 +26,9 @@ public interface Draw {
 
     /** Degradê vertical entre duas cores (para o céu). */
     void verticalGradient(float x, float y, float w, float h, int topColor, int bottomColor);
+
+    /** Guarda/restaura transforma��o (para pequenos efeitos como abanǜo de cǽmara). */
+    void save();
+    void restore();
+    void translate(float x, float y);
 }

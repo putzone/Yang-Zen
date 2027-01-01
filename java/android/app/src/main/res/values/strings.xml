@@ -3,4 +3,54 @@
     <string name="app_name">Yang Zen</string>
     <!-- ID real do projeto Play Games (Play Console). -->
     <string name="play_games_app_id">851814241966</string>
+
+    <!-- UI Strings -->
+    <string name="settings_title">⚙  Definições</string>
+    <string name="music_label">Música</string>
+    <string name="sound_label">Sons</string>
+    <string name="mute_on">Silenciado</string>
+    <string name="mute_off">Silenciar tudo</string>
+    <string name="mute_on_hint">Silenciado — tocar para ouvir</string>
+    <string name="vibration_on">Vibração: ligada</string>
+    <string name="vibration_off">Vibração: desligada</string>
+    <string name="assist_on">Ajuda de salto: ligada</string>
+    <string name="assist_off">Ajuda de salto: desligada</string>
+    <string name="reset_progress">Apagar progresso</string>
+    <string name="reset_confirm">Apagar níveis, estrelas e pontos?</string>
+    <string name="reset_yes">Sim, apagar</string>
+    <string name="reset_no">Cancelar</string>
+    <string name="close">Fechar</string>
+    <string name="credits_line1">Yang Zen · um jogo PutZone</string>
+    <string name="credits_line2">Com a Yang, a gata branca de olhos verdes.</string>
+    <string name="play_button">Jogar</string>
+    <string name="pause_title">Pausa</string>
+    <string name="pause_subtitle">A Yang está a descansar um bocadinho.</string>
+    <string name="resume_button">Continuar</string>
+    <string name="photo_button">📷  Modo foto</string>
+    <string name="photo_save">📷  Guardar</string>
+    <string name="photo_share">Partilhar</string>
+    <string name="photo_exit">Sair</string>
+    <string name="level_complete_title">A Yang chegou à casinha!</string>
+    <string name="level_complete_next">Nível seguinte</string>
+    <string name="game_over_title">A Yang ficou sem vidas…</string>
+    <string name="game_over_subtitle">…mas as gatas têm sete!</string>
+    <string name="retry_button">Tentar outra vez</string>
+    <string name="victory_title">Yang Zen completo!</string>
+    <string name="victory_subtitle">A Yang terminou os 30 níveis e chegou a casa.</string>
+    <string name="menu_button">Voltar ao menu</string>
+    <string name="play_games_unavailable">Play Games indisponível — jogas offline</string>
+    <string name="play_games_achievements">Conquistas desbloqueadas: %s</string>
+    <string name="photo_error">Não foi possível guardar a foto</string>
+    <string name="photo_saved">Foto guardada na galeria (Pictures/YangZen)</string>
+    <string name="photo_sharing">A partilhar a foto da Yang…</string>
+    <string name="volume_muted">Som: mudo</string>
+    <string name="volume_format">Volume: %d%%</string>
+    <string name="checkpoint_toast">✦ Ponto de controlo! ✦</string>
+    <string name="extra_life_toast">Vida extra! A Yang tem %d vidas</string>
+    <string name="new_record_toast">Novo recorde!</string>
+    <string name="level_unlocked_toast">Nível %d desbloqueado!</string>
+    <string name="block_unlocked_toast">Bloco seguinte desbloqueado!</string>
+    <string name="tutorial_level1">Use ◀ ▶ para andar e ⤒ para saltar.</string>
+    <string name="tutorial_level2">Pisa os cães por cima para os vencer.</string>
+    <string name="tutorial_level3">Segure ▼ no ar para cair mais rápido.</string>
 </resources>

@@ -79,4 +79,10 @@ public class SwingDraw implements Draw {
                 x, y + h, new Color(bottomColor, true)));
         g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     }
+
+    private java.awt.geom.AffineTransform savedTransform;
+
+    @Override public void save() { savedTransform = g.getTransform(); }
+    @Override public void restore() { if (savedTransform != null) g.setTransform(savedTransform); }
+    @Override public void translate(float x, float y) { g.translate(x, y); }
 }

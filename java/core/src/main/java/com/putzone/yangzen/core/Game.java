@@ -26,15 +26,17 @@ public class Game {
     private static final float MOVE_SPEED = 300f;
     private static final float JUMP_SPEED = 820f;
     private static final float MAX_FALL = 980f;
-    private static final float COYOTE_TIME = 0.10f;
-    private static final float JUMP_BUFFER = 0.12f;
+    private static final float COYOTE_TIME_ASSIST = 0.12f;   // com ajuda
+    private static final float COYOTE_TIME_NO_ASSIST = 0.08f; // sem ajuda (original)
+    private static final float JUMP_BUFFER_ASSIST = 0.15f;   // com ajuda
+    private static final float JUMP_BUFFER_NO_ASSIST = 0.10f; // sem ajuda (original)
 
     public final Progress progress;
     public State state = State.MENU;
     public final List<SoundEvent> soundEvents = new ArrayList<>();
     /** Combo de peixes, para o som subir de tom. */
     public int fishCombo = 0;
-    private float fishComboTimer = 0f;
+    public float fishComboTimer = 0f;
     private float stepTimer = 0f;
     private float prevVelX = 0f;
     /** Painel de volume/definições aberto (sliders música/sons, como no Space). */
@@ -91,6 +93,8 @@ public class Game {
     public float levelIntroTimer = 0f;
     /** Pulso do tile selecionado no menu ao mudar de nível. */
     public float selectTimer = 0f;
+    /** Cronómetro do nível atual, em segundos (só avança a jogar). */
+    public float levelTimer = 0f;
 
     private float nextRand() {
         particleSeed = particleSeed * 1103515245 + 12345;
@@ -162,6 +166,7 @@ public class Game {
     // Resultado do último nível (para o ecrã de vitória)
     public int lastStars;
     public boolean lastUnlockedNew;
+    public boolean lastNewRecord;
 
     private final Achievements.LevelTotals totals;
     /** Ouvinte opcional: a plataforma grava o progresso e envia conquistas. */
@@ -341,6 +346,7 @@ public class Game {
         particles.clear();
         fadeTimer = 0.45f;
         levelIntroTimer = 1.7f;
+        levelTimer = 0f;
         state = State.PLAYING;
     }
 
@@ -357,7 +363,12 @@ public class Game {
         float ratio = total == 0 ? 1f : (float) fishCaught / total;
         lastStars = ratio >= 0.85f ? 3 : (ratio >= 0.55f ? 2 : 1);
         score += 500 + lives * 100;
-        lastUnlockedNew = progress.recordLevelResult(level.index, fishCaught, lastStars, score);
+        boolean wasCompletedBefore = progress.completed[level.index];
+        int prevBestScore = progress.bestScore[level.index];
+        int prevBestFish = progress.bestFish[level.index];
+        int timeCents = Math.round(levelTimer * 100f);
+        lastUnlockedNew = progress.recordLevelResult(level.index, fishCaught, lastStars, score, timeCents);
+        lastNewRecord = wasCompletedBefore && (score > prevBestScore || fishCaught > prevBestFish);
 
         // Conquistas derivadas desta tentativa.
         if (fishCaught >= total && total > 0) {
@@ -395,6 +406,7 @@ public class Game {
         soundEvents.add(SoundEvent.WIN);
         soundEvents.add(SoundEvent.MEOW_PURR);
         say("Mrrp!");
+        if (lastNewRecord) { toast = "Novo recorde!"; toastTimer = 1.8f; }
         if (lastUnlockedNew && level.index + 1 < Progress.TOTAL_LEVELS) {
             soundEvents.add(SoundEvent.UNLOCK);
         }
@@ -466,6 +478,16 @@ public class Game {
         }
         if (inside(x, y, mute)) {
             progress.muted = !progress.muted;
+            if (listener != null) listener.onProgressChanged();
+            return true;
+        }
+        if (full && inside(x, y, Renderer.FULL_VIBRATION_RECT)) {
+            progress.vibrationEnabled = !progress.vibrationEnabled;
+            if (listener != null) listener.onProgressChanged();
+            return true;
+        }
+        if (full && inside(x, y, Renderer.FULL_ASSIST_RECT)) {
+            progress.assistEnabled = !progress.assistEnabled;
             if (listener != null) listener.onProgressChanged();
             return true;
         }
@@ -584,6 +606,13 @@ public class Game {
             state = State.PAUSED;
             return;
         }
+        levelTimer += dt;
+        // Dicas de tutorial nos primeiros níveis (apenas uma vez cada).
+        if (levelTimer < 0.02f && toastTimer <= 0f) {
+            if (level.index == 0) { toast = "Use ◀ ▶ para andar e ⤒ para saltar."; toastTimer = 4.5f; }
+            else if (level.index == 1) { toast = "Pisa os cães por cima para os vencer."; toastTimer = 4.5f; }
+            else if (level.index == 2) { toast = "Segure ▼ no ar para cair mais rápido."; toastTimer = 4.5f; }
+        }
         if (invulnerableTimer > 0) invulnerableTimer -= dt;
         if (squash != 0) squash *= Math.max(0f, 1f - dt * 10f);
 
@@ -621,10 +650,14 @@ public class Game {
         }
         prevVelX = velX;
 
+        // Valores de coyote time e jump buffer dependem da ajuda de salto.
+        float coyoteTime = progress.assistEnabled ? COYOTE_TIME_ASSIST : COYOTE_TIME_NO_ASSIST;
+        float jumpBuffer = progress.assistEnabled ? JUMP_BUFFER_ASSIST : JUMP_BUFFER_NO_ASSIST;
+
         // Salto: memória do botão + coyote time.
-        if (input.jumpPressed) jumpBufferTimer = JUMP_BUFFER;
+        if (input.jumpPressed) jumpBufferTimer = jumpBuffer;
         else if (jumpBufferTimer > 0) jumpBufferTimer -= dt;
-        if (onGround) coyoteTimer = COYOTE_TIME;
+        if (onGround) coyoteTimer = coyoteTime;
         else if (coyoteTimer > 0) coyoteTimer -= dt;
 
         boolean dropThrough = input.down && standingOn != null && !standingOn.ground;
@@ -662,6 +695,7 @@ public class Game {
         onGround = false;
         standingOn = null;
         for (Level.Platform p : level.platforms) {
+            if (p.fallen) continue; // plataforma desmoronada já não colide
             boolean overlapX = catX + catW > p.x + 4 && catX < p.x + p.w - 4;
             if (!overlapX) continue;
             float top = p.y;
@@ -680,6 +714,31 @@ public class Game {
             } else if (p.ground && velY < 0 && catY < top + p.h && catY + catH > top + p.h) {
                 catY = top + p.h;
                 velY = 0f;
+            }
+        }
+
+        // Plataformas desmoronáveis: começam a cair quando pisadas.
+        if (standingOn != null && standingOn.crumbling && !standingOn.fallen) {
+            if (!standingOn.crumblingActive) {
+                standingOn.crumblingActive = true;
+                standingOn.crumbleTimer = 0.6f; // segundos até cair
+                spawnDust(standingOn.x + standingOn.w / 2f, standingOn.y, 4, 24f);
+                soundEvents.add(SoundEvent.SKID); // leve aviso de madeira a ranger
+            } else {
+                standingOn.crumbleTimer -= dt;
+                if (standingOn.crumbleTimer <= 0f) {
+                    standingOn.fallen = true;
+                    standingOn.crumblingActive = false;
+                    spawnBurst(standingOn.x + standingOn.w / 2f, standingOn.y, 14,
+                            new int[]{0xFF8A5A33, 0xFF6B4226, 0xFFFFFFFF}, 150f, 0.7f, 5f, 160f, 0);
+                    soundEvents.add(SoundEvent.DENIED);
+                    say("Miau?!");
+                    // A Yang estava em cima: cai com a plataforma.
+                    if (standingOn != null) {
+                        onGround = false;
+                        standingOn = null;
+                    }
+                }
             }
         }
 
@@ -714,14 +773,16 @@ public class Game {
             dog.x += dog.dir * dog.speed * dt;
             if (dog.x < dog.minX) { dog.x = dog.minX; dog.dir = 1; }
             if (dog.x > dog.maxX) { dog.x = dog.maxX; dog.dir = -1; }
-            // A Yang bufa quando um cão se aproxima.
-            if (!dog.hissed && Math.abs(dog.x - catX) < 150f && Math.abs(catY + catH - dog.y) < 60f) {
+            // A Yang bufa quando um cão se aproxima (com cooldown temporal).
+            if (dog.hissCooldown > 0) dog.hissCooldown -= dt;
+            if (!dog.hissed && dog.hissCooldown <= 0 && Math.abs(dog.x - catX) < 150f && Math.abs(catY + catH - dog.y) < 60f) {
                 dog.hissed = true;
+                dog.hissCooldown = 3f; // 3 segundos de cooldown
                 soundEvents.add(SoundEvent.BARK);
                 soundEvents.add(SoundEvent.MEOW_HISS);
                 say("Fssst!");
             }
-            if (Math.abs(dog.x - catX) > 320f) dog.hissed = false;
+            if (Math.abs(dog.x - catX) > 400f) dog.hissed = false; // distância aumentada
         }
     }
 
@@ -751,6 +812,7 @@ public class Game {
             level.yarn.taken = true;
             lives++;
             progress.yarnsCollected++;
+            progress.bestYarn[level.index] = true; // marca novelo na melhor corrida
             score += 200;
             spawnBurst(level.yarn.x, level.yarn.y, 16,
                     new int[]{0xFFFF6B9D, 0xFFFF9EC4, 0xFFFFFFFF}, 110f, 0.9f, 6f, -70f, 2);
@@ -767,10 +829,14 @@ public class Game {
                 respawnX = cp.x;
                 soundEvents.add(SoundEvent.CHECKPOINT);
                 soundEvents.add(SoundEvent.MEOW_PURR);
-                spawnBurst(cp.x + 20f, Level.GROUND_Y - 76f, 18,
-                        new int[]{0xFF57A639, 0xFFFFC93C, 0xFFFFFFFF}, 140f, 0.7f, 4f, 60f, 1);
-                toast = "Ponto de controlo!";
-                toastTimer = 1.6f;
+                soundEvents.add(SoundEvent.MEOW_HAPPY); // som extra de celebração
+                // Partículas mais abundantes: duas explosões
+                spawnBurst(cp.x + 20f, Level.GROUND_Y - 76f, 24,
+                        new int[]{0xFF57A639, 0xFFFFC93C, 0xFF7DFFB2, 0xFFFFFFFF}, 160f, 0.9f, 5f, 80f, 3);
+                spawnBurst(cp.x + 20f, Level.GROUND_Y - 76f, 12,
+                        new int[]{0xFF57A639, 0xFFFFC93C}, 100f, 0.5f, 3f, -50f, 2);
+                toast = "✦ Ponto de controlo! ✦";
+                toastTimer = 2.0f;
             }
         }
 
@@ -779,7 +845,8 @@ public class Game {
             if (cushion.squash > 0) cushion.squash = Math.max(0f, cushion.squash - 0.06f);
             boolean over = cx > cushion.x - 30f && cx < cushion.x + 30f;
             boolean touching = catY + catH >= Level.GROUND_Y - 26f && catY + catH <= Level.GROUND_Y + 6f;
-            if (over && touching && velY >= -60f) {
+            // Só ativar se estiver no chão ou a subir devagar (não a cair rápido)
+            if (over && touching && (onGround || velY > -20f)) {
                 velY = -1180f;
                 onGround = false;
                 jumpCutDone = true; // a mola manda: não cortar este salto
@@ -799,7 +866,7 @@ public class Game {
         // Poças: visíveis por cima do chão, tiram uma vida.
         if (onGround && standingOn != null && standingOn.ground) {
             for (Level.Puddle puddle : level.puddles) {
-                if (cx > puddle.x + 8f && cx < puddle.x + puddle.w - 8f) {
+                if (cx > puddle.x + 4f && cx < puddle.x + puddle.w - 4f) {
                     puddleDamage = true;
                     soundEvents.add(SoundEvent.SPLASH);
                     loseLife("Fssst! Miaaaau!");
@@ -836,6 +903,8 @@ public class Game {
     private void loseLife(String cry) {
         // Feedback antes do respawn: clarão vermelho + faíscas no sítio do dano.
         hurtTimer = 0.55f;
+        shakeTimer = 0.22f;
+        shakeLevel = -1; // shake da camara (nao e o abanão do tile no menu)
         spawnBurst(catX + catW / 2f, Math.min(catY + catH / 2f, Draw.HEIGHT - 30f), 18,
                 new int[]{0xFFFF5A5A, 0xFFFF9EC4, 0xFFFFFFFF}, 170f, 0.6f, 4.5f, 200f, 1);
         lives--;
